@@ -1,3 +1,19 @@
 @import '../src/styles/explorer.css';
 @import '../src/styles/features.css';
 @import '../src/styles/theme.css';
+
+/* Keep base letters, IPA extensions and combining marks in the same run.
+   The narrow face also covers IPA in otherwise ordinary interface text. */
+@font-face {
+  font-family: 'Explorer IPA';
+  src: url('../src/fonts/ExplorerIPA.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Explorer symbols';
+  src: url('../src/fonts/ExplorerIPA.woff2') format('woff2');
+  font-display: swap;
+  unicode-range:
+    U+01C0-01C3, U+0250-036F, U+1D00-1DFF, U+203F, U+207F, U+25CC, U+2C60-2C7F,
+    U+A700-A7FF, U+AB30-AB6F, U+10780-107BF, U+1DF00-1DFFF;
+}

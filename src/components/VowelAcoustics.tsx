@@ -1,7 +1,15 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { measured } from '../data/measured-vowels';
 import type { Formants } from '../engine/vowel-synth';
-import { responseDb } from '../engine/vowel-synth';
+import {
+  phonationGroups,
+  phonationLabels,
+  type Phonation,
+  type PhonationControls,
+} from '../engine/phonation';
+import { glottalSource, type GlottalSource } from '../engine/glottal-source';
+import { SynthesisHelp } from './SynthesisHelp';
+import { responseDb, voiceSpectrum } from '../engine/vowel-synth';
 import { vowels, type Vowel } from '../data/vowels';
 
 const x = (f: number) => 40 + ((3000 - f) * 360) / 2600;
@@ -96,10 +104,12 @@ function Space({
   );
 }
 const Response = memo(function Response({
+  source,
   f,
   f0,
   rate,
 }: {
+  source: GlottalSource;
   f: Formants;
   f0: number;
   rate: number;
@@ -110,16 +120,13 @@ const Response = memo(function Response({
   const max = Math.max(...values);
   const h = (db: number, peak: number) =>
     24 + Math.max(0, Math.min(145, ((peak - db) * 145) / 65));
-  const harmonics = Array.from(
-    { length: Math.floor(5000 / f0) },
-    (_, i) => responseDb((i + 1) * f0, f, rate) - 20 * Math.log10(i + 1),
-  );
-  const top = Math.max(...harmonics);
+  const harmonics = voiceSpectrum(f0, f, rate, source);
+  const top = Math.max(-120, ...harmonics.map((line) => line.db));
   return (
     <svg
       className="ac-response"
       viewBox="0 0 420 198"
-      aria-label="合成滤波器频响和锯齿波滤波后的各次谐波，各自峰值归一化"
+      aria-label="声道滤波器频响与声门脉冲滤波后的稳态谱线，分别按峰值归一化"
     >
       {[0, 1, 2, 3, 4, 5].map((n) => (
         <g key={n}>
@@ -137,11 +144,11 @@ const Response = memo(function Response({
           </text>
         </g>
       ))}
-      {harmonics.map((db, i) => (
+      {harmonics.map(({ db, hz }, i) => (
         <line
           key={i}
-          x1={38 + (i + 1) * f0 * 0.072}
-          x2={38 + (i + 1) * f0 * 0.072}
+          x1={38 + hz * 0.072}
+          x2={38 + hz * 0.072}
           y1={h(db, top)}
           y2={169}
           stroke="var(--ac-blue)"
@@ -181,7 +188,13 @@ export const VowelAcoustics = memo(function VowelAcoustics({
   custom,
   playing,
   toggle,
+  controls,
+  mode,
+  chooseVoice,
 }: {
+  controls: PhonationControls;
+  mode: Phonation | null;
+  chooseVoice: (mode: Phonation) => void;
   f: Formants;
   f0: number;
   rate: number;
@@ -193,6 +206,7 @@ export const VowelAcoustics = memo(function VowelAcoustics({
   playing: boolean;
   toggle: () => void;
 }) {
+  const source = useMemo(() => glottalSource(controls), [controls]);
   const actual = selected ? measured[selected] : undefined;
   return (
     <section className="acoustics sound-card">
@@ -221,13 +235,45 @@ export const VowelAcoustics = memo(function VowelAcoustics({
         点击绿色点选听对应元音 · 录音中段 Burg 估计，未做说话人归一化
       </p>
       <div className="ac-title">
-        <h3>合成频响</h3>
+        <div className="voice-heading">
+          <h3>合成频响</h3>
+          <SynthesisHelp f={f} f0={f0} source={source} rate={rate} />
+        </div>
         <span className="ac-key">
-          谐波 <b>滤波器</b>
+          {source.tone ? '谱线' : '无周期谱线'} <b>滤波器</b>
         </span>
       </div>
-      <Response f={f} f0={f0} rate={rate} />
-      <p className="ac-caption">相对 dB · 两者分别归一化 · 锯齿波声源</p>
+      <label className="voice-picker">
+        发声态
+        <select
+          value={mode ?? ''}
+          onChange={(e) => chooseVoice(e.target.value as Phonation)}
+        >
+          {!mode && (
+            <option value="" disabled>
+              自定义喉部参数
+            </option>
+          )}
+          {phonationGroups.map((group) => (
+            <optgroup label={group.label} key={group.label}>
+              {group.modes.map((m) => (
+                <option key={m} value={m}>
+                  {phonationLabels[m]}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <Response f={f} f0={f0} rate={rate} source={source} />
+      <p className="ac-caption">
+        相对 dB ·{' '}
+        {source.tone
+          ? '分别归一化，未画出微扰及气流噪声'
+          : source.noise
+            ? '仅气流噪声，无周期振动'
+            : '当前无声，仅显示声道频响'}
+      </p>
       <div className="ac-sliders">
         {[f0, ...f].map((n, i) => (
           <label key={i}>
@@ -235,6 +281,7 @@ export const VowelAcoustics = memo(function VowelAcoustics({
             <input
               type="range"
               aria-label={i === 0 ? '基频 F0' : '共振峰 F' + i}
+              disabled={i === 0 && !source.tone}
               min={
                 [
                   75,
@@ -255,7 +302,7 @@ export const VowelAcoustics = memo(function VowelAcoustics({
               value={n}
               onChange={(e) => tune(i, Number(e.target.value))}
             />
-            <output>{hz(n)} Hz</output>
+            <output>{i === 0 && !source.tone ? '—' : hz(n) + ' Hz'}</output>
           </label>
         ))}
       </div>

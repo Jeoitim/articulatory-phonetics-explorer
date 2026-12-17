@@ -286,7 +286,7 @@ export function Lessons() {
               <div className="vocal-panel">
                 <VocalTract
                   airstream={f.airstream}
-                  pose={sync?.pose ?? anim.pose}
+                  pose={audio.clock.poseFor(anim.pose)}
                   place={sync?.place ?? match.place}
                   pressure={sync?.pressure ?? 0}
                   lateral={sync?.lateral}

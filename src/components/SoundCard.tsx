@@ -3,7 +3,7 @@ import { airstreamLabels } from '../data/non-pulmonic';
 import { preset } from '../engine/geometry';
 import { articulatoryVariants } from '../engine/variants';
 import type { Pose, VariantMark } from '../domain/phonetics';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Volume2, ArrowUpRight, Info } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type {
@@ -40,12 +40,13 @@ export function SoundCard({
   onReset?: () => void;
 }) {
   const [tab, setTab] = useState('articulation');
+  const variants = useMemo(() => articulatoryVariants(sound), [sound]);
   if (match?.status === 'none' || match?.status === 'unsupported')
     return <UnmatchedSoundCard match={match} features={features} />;
   const contact =
     match?.contact ??
     articulationContact(preset(sound), sound.place, sound.manner, sound);
-  const variants = articulatoryVariants(sound);
+
   const variantMark = match?.variantMark;
   const specificVariant = Boolean(match?.nonTypical && variantMark);
   const displayedSymbol =

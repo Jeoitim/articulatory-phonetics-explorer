@@ -1,3 +1,10 @@
+import {
+  glottalSource,
+  pulses,
+  partial,
+  type GlottalSource,
+} from './glottal-source';
+import { phonationPresets, type PhonationControls } from './phonation';
 import { useEffect, useRef, useState } from 'react';
 import type { Vowel } from '../data/vowels';
 import { focusMedia } from './media-clock';
@@ -90,70 +97,192 @@ export function responseDb(hz: number, formants: Formants, rate = 48000) {
     );
   }, 0);
 }
-export function makeVoice(ctx: BaseAudioContext) {
-  const source = ctx.createOscillator();
-  source.type = 'sawtooth';
+
+// Steady periodic component before compression. Use the same Fourier tables
+// as the oscillator bank, including half-frequency bins for irregular pulses.
+export function voiceSpectrum(
+  f0: number,
+  f: Formants,
+  rate: number,
+  source: GlottalSource,
+) {
+  const lines: { hz: number; db: number }[] = [];
+  if (!source.tone) return lines;
+  for (let k = 1; k < pulses[0]!.real.length && (k * f0) / 2 <= 5000; k++) {
+    const amp = partial(source, k);
+    if (amp < 1e-6) continue;
+    const hz = (k * f0) / 2;
+    lines.push({ hz, db: 20 * Math.log10(amp) + responseDb(hz, f, rate) });
+  }
+  return lines;
+}
+
+// Estimate the RMS response to unit white noise after the aspiration
+// high-pass (Butterworth) and the same three resonances as the voiced source.
+function noiseResponse(f: Formants, rate: number) {
+  let power = 0;
+  for (let hz = 10; hz < 6000; hz += 20) {
+    const ratio =
+      Math.tan((Math.PI * 500) / rate) / Math.tan((Math.PI * hz) / rate);
+    power += 10 ** (responseDb(hz, f, rate) / 10) / (1 + ratio ** 4);
+  }
+  return Math.sqrt((power * 40) / (3 * rate));
+}
+
+export const previewSeconds = 2;
+export interface VoiceMonitor {
+  analyser: AnalyserNode;
+  started: number;
+  until: number;
+}
+export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
   const filters = bandwidths.map(() => ctx.createBiquadFilter());
   const envelope = ctx.createGain();
   envelope.gain.value = 0;
   const limiter = ctx.createDynamicsCompressor();
-  limiter.threshold.value = -20;
+  limiter.threshold.value = -15;
   limiter.knee.value = 8;
   limiter.ratio.value = 12;
   limiter.attack.value = 0.003;
   limiter.release.value = 0.12;
-  source.connect(filters[0]!);
+
+  const sources: AudioScheduledSourceNode[] = [];
+  function randomLoop(rate: number) {
+    const buf = ctx.createBuffer(1, Math.round(rate * 2.73), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const node = ctx.createBufferSource();
+    node.buffer = buf;
+    node.loop = true;
+    node.playbackRate.value = rate / ctx.sampleRate;
+    sources.push(node);
+    return node;
+  }
+  const air = ctx.createGain();
+  const high = ctx.createBiquadFilter();
+  high.type = 'highpass';
+  high.frequency.value = 500;
+  high.Q.value = 20 * Math.log10(Math.SQRT1_2);
+  randomLoop(ctx.sampleRate).connect(high).connect(air).connect(filters[0]!);
+
+  const jitter = ctx.createGain(),
+    shimmer = ctx.createGain(),
+    voiced = ctx.createGain();
+  randomLoop(51).connect(jitter);
+  randomLoop(38).connect(shimmer).connect(voiced.gain);
+  voiced.connect(filters[0]!);
+  const bank = pulses.map(({ real, imag }) => {
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(
+      ctx.createPeriodicWave(real, imag, { disableNormalization: true }),
+    );
+    const level = ctx.createGain();
+    osc.connect(level).connect(voiced);
+    jitter.connect(osc.detune);
+    sources.push(osc);
+    return { osc, level };
+  });
   filters[0]!.connect(filters[1]!);
   filters[1]!.connect(filters[2]!);
   filters[2]!.connect(envelope);
   envelope.connect(limiter);
-  limiter.connect(ctx.destination);
-  function tune(f0: number, formants: Formants, initial = false) {
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 32768;
+  limiter.connect(analyser).connect(ctx.destination);
+  const monitor: VoiceMonitor = { analyser, started: 0, until: 0 };
+  let stopped = false;
+  sources[0]!.onended = () => {
+    stopped = true;
+    onFinish?.();
+  };
+
+  // Schedule on the audio clock. A backgrounded tab must never sustain a
+  // note indefinitely. New targets extend the same note without re-attacking.
+  function extend(now: number) {
+    envelope.gain.cancelScheduledValues(now);
+    envelope.gain.setTargetAtTime(1, now, 0.024);
+    monitor.until = now + previewSeconds;
+    envelope.gain.setTargetAtTime(0, monitor.until - 0.115, 0.019);
+    sources.forEach((s) => s.stop(monitor.until));
+  }
+
+  function tune(
+    f0: number,
+    formants: Formants,
+    controls = phonationPresets.modal.controls,
+    initial = false,
+  ) {
+    const now = ctx.currentTime;
+    if (stopped || (!initial && now >= monitor.until)) return;
+    if (!initial) extend(now);
     function smooth(p: AudioParam, value: number) {
-      if (initial) p.setValueAtTime(value, ctx.currentTime);
-      else p.setTargetAtTime(value, ctx.currentTime, 0.018);
+      if (initial) p.setValueAtTime(value, now);
+      else p.setTargetAtTime(value, now, 0.023);
     }
-    smooth(source.frequency, f0);
+    const model = glottalSource(controls);
+    const energy = voiceSpectrum(f0, formants, ctx.sampleRate, model).reduce(
+      (sum, line) => sum + 10 ** (line.db / 10) / 2,
+      0,
+    );
+    const gain = (0.05 * model.tone) / Math.sqrt(Math.max(0.3, energy));
+    smooth(jitter.gain, model.jitter);
+    smooth(shimmer.gain, model.shimmer);
+    smooth(
+      air.gain,
+      model.noise
+        ? (0.061 * model.noise) /
+            Math.max(0.04, noiseResponse(formants, ctx.sampleRate))
+        : 0,
+    );
+    bank.forEach(({ osc, level }, i) => {
+      smooth(osc.frequency, f0 / 2);
+      smooth(level.gain, model.weights[i]! * gain);
+    });
     filters.forEach((f, i) => {
       smooth(f.frequency, formants[i]!);
       smooth(f.Q, 20 * Math.log10(formants[i]! / bandwidths[i]!));
     });
-    // Compensate for the strongest harmonic when a resonance crosses it.
-    let peak = 1;
-    for (let k = 1; k * f0 <= 5000; k++)
-      peak = Math.max(
-        peak,
-        10 ** (responseDb(k * f0, formants, ctx.sampleRate) / 20) / k,
-      );
-    envelope.gain.setTargetAtTime(
-      Math.min(0.035, 0.1 / peak),
-      ctx.currentTime,
-      0.012,
-    );
   }
   return {
+    monitor,
     tune,
-    start: (f0: number, f: Formants) => {
-      tune(f0, f, true);
-      source.start();
+    start: (
+      f0: number,
+      f: Formants,
+      controls = phonationPresets.modal.controls,
+    ) => {
+      tune(f0, f, controls, true);
+      const now = ctx.currentTime;
+      sources.forEach((s) => s.start(now));
+      monitor.started = now;
+      extend(now);
     },
     stop: () => {
-      envelope.gain.cancelScheduledValues(ctx.currentTime);
-      envelope.gain.setTargetAtTime(0, ctx.currentTime, 0.008);
-      source.stop(ctx.currentTime + 0.05);
+      const now = ctx.currentTime;
+      if (stopped || now >= monitor.until) return;
+      stopped = true;
+      monitor.until = Math.min(monitor.until, now + 0.09);
+      envelope.gain.cancelScheduledValues(now);
+      envelope.gain.setTargetAtTime(0, now, 0.012);
+      sources.forEach((s) => s.stop(monitor.until));
     },
   };
 }
 
-export function useVowelSynth(f0: number, formants: Formants) {
+export function useVowelSynth(
+  f0: number,
+  formants: Formants,
+  controls: PhonationControls,
+) {
   const ctx = useRef<AudioContext | null>(null);
   const voice = useRef<ReturnType<typeof makeVoice> | null>(null);
+  const [monitor, setMonitor] = useState<VoiceMonitor>();
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   const [rate, setRate] = useState(48000);
   useEffect(() => {
-    voice.current?.tune(f0, formants);
-  }, [f0, formants]);
+    voice.current?.tune(f0, formants, controls);
+  }, [f0, formants, controls]);
   useEffect(
     () => () => {
       voice.current?.stop();
@@ -175,9 +304,15 @@ export function useVowelSynth(f0: number, formants: Formants) {
     try {
       const context = (ctx.current ??= new AudioContext());
       setRate(context.sampleRate);
-      const live = makeVoice(context);
+      const live = makeVoice(context, () => {
+        if (voice.current === live) {
+          voice.current = null;
+          setPlaying(false);
+        }
+      });
       voice.current = live;
-      live.start(f0, f);
+      live.start(f0, f, controls);
+      setMonitor(live.monitor);
       setPlaying(true);
       void context.resume().catch(() => {
         if (voice.current === live) {
@@ -190,5 +325,5 @@ export function useVowelSynth(f0: number, formants: Formants) {
       setError('当前浏览器无法启动 Web Audio 合成。');
     }
   }
-  return { play, stop, playing, error, rate };
+  return { play, stop, playing, error, rate, monitor };
 }

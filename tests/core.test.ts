@@ -1705,3 +1705,84 @@ void test('the shared search finds vowels without matching incidental letters in
     ['ʅ'],
   );
 });
+
+import {
+  glottalSource,
+  partial,
+  flowPulse,
+} from '../src/engine/glottal-source';
+import { voiceSpectrum } from '../src/engine/vowel-synth';
+
+void test('every single vowel holds its mouth and tongue target through the last frame and trailing silence', () => {
+  for (const v of vowels) {
+    const track = trackFor(vowelAudio[v.symbol]!.audioUrl)!;
+    const expected = vowelPose(v);
+    for (const t of [0.55, 0.84, 0.94, 0.99, 1]) {
+      const pose = gestureAt(track, t).pose;
+      assert.deepEqual(pose.tongue, expected.tongue, v.symbol);
+      assert.equal(pose.jaw, expected.jaw);
+      assert.equal(pose.rounding, expected.rounding);
+    }
+  }
+});
+
+void test('dragging across a cue boundary is continuous, independent of playback history', () => {
+  for (const track of Object.values(recordings)) {
+    for (const [start, end] of track[1]) {
+      for (const t of [start, end]) {
+        const a = gestureAt(track, (t - 0.001) / track[0]).pose;
+        const b = gestureAt(track, (t + 0.001) / track[0]).pose;
+        for (const [x, y] of [
+          [a.tongue.tip, b.tongue.tip],
+          [a.tongue.dorsum, b.tongue.dorsum],
+        ] as const)
+          assert.ok(
+            Math.hypot(x.x - y.x, x.y - y.y) < 0.12,
+            JSON.stringify([track, t, x, y]),
+          );
+        assert.ok(Math.abs(a.jaw - b.jaw) < 0.001);
+        assert.ok(Math.abs(a.lowerLip - b.lowerLip) < 0.001);
+      }
+    }
+  }
+});
+
+void test('a breathy vowel mixes two sources, whisper removes voicing and closure suppresses both', () => {
+  const modal = glottalSource(phonationPresets.modal.controls);
+  const breathy = glottalSource(phonationPresets.breathy.controls);
+  const whisper = glottalSource(phonationPresets.whisper.controls);
+  const pressed = glottalSource(phonationPresets.pressed.controls);
+  assert.ok(modal.tone > 0 && modal.noise === 0);
+  assert.ok(breathy.tone > 0 && breathy.noise > 0);
+  assert.ok(whisper.tone === 0 && whisper.noise > 0);
+  assert.equal(flowPulse(0, 0.6, 0.65), 0);
+  assert.equal(flowPulse(1, 0.6, 0.65), 0);
+  assert.ok(flowPulse(0.79, 0.6, 0.65) > 0.99);
+  const tilt = (src: typeof modal) => partial(src, 20) / partial(src, 2);
+  assert.ok(tilt(breathy) < tilt(modal) && tilt(modal) < tilt(pressed));
+  for (const mode of ['silent', 'closure'] as const) {
+    const source = glottalSource(phonationPresets[mode].controls);
+    assert.equal(source.tone + source.noise, 0);
+  }
+});
+
+void test('subharmonics appear for alternating pulses only and the plot drops all lines in whisper', () => {
+  const lines = (mode: keyof typeof phonationPresets) =>
+    voiceSpectrum(
+      130,
+      [730, 1090, 2440],
+      48000,
+      glottalSource(phonationPresets[mode].controls),
+    );
+  assert.ok(
+    lines('modal').length > 0 &&
+      lines('modal').every((line) => line.hz % 130 === 0),
+  );
+  assert.ok(lines('creaky').some((line) => line.hz === 65));
+  assert.equal(lines('whisper').length, 0);
+  for (const preset of Object.values(phonationPresets)) {
+    const model = glottalSource(preset.controls);
+    assert.ok(Math.abs(model.weights.reduce((a, b) => a + b, 0) - 1) < 1e-7);
+    assert.ok(model.weights.every((n) => n >= 0));
+  }
+});

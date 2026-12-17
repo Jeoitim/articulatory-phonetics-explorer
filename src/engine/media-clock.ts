@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { Pose } from '../domain/phonetics';
+import { mixPose } from './geometry';
+import { ease } from './animation';
 import { gestureAt, trackFor } from './gestures';
 
 // A single source of playback time for SVG, waveform, seeking and speed changes.
@@ -9,7 +12,9 @@ export function focusMedia(element?: HTMLMediaElement) {
 }
 export function useMediaClock(element: HTMLAudioElement | null, path: string) {
   const [reading, setReading] = useState({
+    media: null as HTMLAudioElement | null,
     time: 0,
+    recovery: 0,
     duration: 0,
     ended: false,
     playing: false,
@@ -19,31 +24,28 @@ export function useMediaClock(element: HTMLAudioElement | null, path: string) {
   useEffect(() => {
     if (!element || !path) return;
     let frame = 0,
-      last = -Infinity;
+      endedAt: number | undefined;
     const refresh = () => {
+      cancelAnimationFrame(frame);
+      const now = performance.now();
+      const playing = !element.paused && !element.ended;
+      if (!element.ended) endedAt = undefined;
+      else endedAt ??= now;
+      const recovery =
+        endedAt === undefined ? 0 : Math.min(1, (now - endedAt) / 180);
       setReading({
+        media: element,
         time: element.currentTime,
+        recovery,
         duration: Number.isFinite(element.duration) ? element.duration : 0,
         ended: element.ended,
-        playing: !element.paused && !element.ended,
+        playing,
         path,
         rate: element.playbackRate,
       });
+      if (playing || (element.ended && recovery < 1))
+        frame = requestAnimationFrame(refresh);
     };
-    const tick = (now: number) => {
-      if (now - last >= 30) {
-        refresh();
-        last = now;
-      }
-      if (!element.paused && !element.ended)
-        frame = requestAnimationFrame(tick);
-    };
-    function update() {
-      cancelAnimationFrame(frame);
-      refresh();
-      if (!element!.paused && !element!.ended)
-        frame = requestAnimationFrame(tick);
-    }
     const events = [
       'loadedmetadata',
       'durationchange',
@@ -56,15 +58,16 @@ export function useMediaClock(element: HTMLAudioElement | null, path: string) {
       'waiting',
       'timeupdate',
     ];
-    events.forEach((e) => element.addEventListener(e, update));
-    update();
+    events.forEach((e) => element.addEventListener(e, refresh));
+    refresh();
     return () => {
       cancelAnimationFrame(frame);
-      events.forEach((e) => element.removeEventListener(e, update));
+      events.forEach((e) => element.removeEventListener(e, refresh));
     };
   }, [element, path]);
   const track = trackFor(path);
-  const active = !!element && path === reading.path;
+  const active =
+    !!element && element === reading.media && path === reading.path;
   const duration = (active && reading.duration) || (track?.[0] ?? 0) / 1000;
   const fraction =
     active && duration ? Math.min(1, reading.time / duration) : 0;
@@ -72,13 +75,29 @@ export function useMediaClock(element: HTMLAudioElement | null, path: string) {
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const gesture =
-    active && track && !reading.ended && (reading.playing || reading.time > 0)
+    active &&
+    track &&
+    (!reading.ended || (!reduced && reading.recovery < 1)) &&
+    (reading.playing || reading.time > 0)
       ? gestureAt(
           track,
           reduced && reading.playing ? Math.floor(fraction * 6) / 6 : fraction,
         )
       : undefined;
   return {
+    // Blend back after the last sound, without advancing the recording clock.
+    poseFor: (fallback: Pose) => {
+      if (!gesture || !track) return fallback;
+      if (reduced) return gesture.pose;
+      const ms = fraction * track[0];
+      const tail = Math.max(0, ms - track[1].at(-1)![1]) / 180;
+      const weight = ease(ms / 100) * (1 - ease(tail + reading.recovery));
+      return weight <= 0
+        ? fallback
+        : weight >= 1
+          ? gesture.pose
+          : mixPose(fallback, gesture.pose, weight);
+    },
     element,
     path,
     track,

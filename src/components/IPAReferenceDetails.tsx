@@ -53,7 +53,8 @@ function DetailAnimation({
     return () => cancelAnimationFrame(frame);
   }, [animate, paused, clock.path]);
   const live = clock.gesture;
-  const frame = live ?? referenceFrame(model, clock.path ? 0.5 : progress);
+  const base = referenceFrame(model, clock.path ? 0.5 : progress);
+  const frame = live ? { ...live, pose: clock.poseFor(base.pose) } : base;
   const place = live?.place ?? model.place;
   const phase = clock.path ? clock.phase : undefined;
   const contact = articulationContact(

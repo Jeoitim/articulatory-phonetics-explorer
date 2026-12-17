@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Pause, Play, Volume2, LoaderCircle } from 'lucide-react';
 import { VocalFolds } from '../components/vocal-tract/VocalFolds';
-import { RecordingPanel } from '../components/RecordingPanel';
+import type { VoiceMonitor } from '../engine/vowel-synth';
+import { RecordingPanel, SynthPanel } from '../components/RecordingPanel';
 import { focusMedia, useMediaClock } from '../engine/media-clock';
+import { glottalSource } from '../engine/glottal-source';
 import { Range } from '../components/Controls';
 import {
   phonationLabels,
@@ -39,7 +41,7 @@ const dimensions: {
   {
     key: 'tension',
     label: '纵向张力 · 松短厚 → 拉长变薄',
-    hint: '仅示意形态，不换算实际音高。',
+    hint: '影响合成脉冲的形状，音高由 F0 独立控制。',
   },
   {
     key: 'drive',
@@ -58,19 +60,65 @@ const dimensions: {
   },
 ];
 
-export function PhonationLab({
-  onPlayRecording,
-  player,
-}: {
-  onPlayRecording: () => void;
-  player: RefObject<HTMLAudioElement | null>;
-}) {
+export function usePhonation() {
   const [mode, setMode] = useState<Phonation | null>('modal');
   const [controls, setControls] = useState<PhonationControls>(
     phonationPresets.modal.controls,
   );
   const [continuum, setContinuum] = useState(2);
   const [onPath, setOnPath] = useState(true);
+  function change(next: Phonation) {
+    setMode(next);
+    setControls({ ...phonationPresets[next].controls });
+    const index = phonationContinuum.indexOf(next);
+    setOnPath(index >= 0);
+    if (index >= 0) setContinuum(index);
+  }
+  function slide(value: number) {
+    setContinuum(value);
+    setOnPath(true);
+    setControls(samplePhonationContinuum(value));
+    setMode(Number.isInteger(value) ? phonationContinuum[value]! : null);
+  }
+  function adjust(key: keyof PhonationControls, value: number) {
+    setControls((p) => ({ ...p, [key]: value }));
+    setMode(null);
+    setOnPath(false);
+  }
+  const label = mode
+    ? phonationLabels[mode]
+    : onPath
+      ? `${phonationLabels[phonationContinuum[Math.floor(continuum)]!]} → ${phonationLabels[phonationContinuum[Math.ceil(continuum)]!]}`
+      : '自由组合 · 不自动判定发声态';
+  return { controls, mode, change, slide, adjust, onPath, continuum, label };
+}
+
+export function PhonationLab({
+  voice,
+  monitor,
+  playing,
+  toggle,
+  symbol,
+  onPlayRecording,
+  player,
+}: {
+  voice: ReturnType<typeof usePhonation>;
+  monitor?: VoiceMonitor;
+  playing: boolean;
+  toggle: () => void;
+  symbol: string;
+  onPlayRecording: () => void;
+  player: RefObject<HTMLAudioElement | null>;
+}) {
+  const { controls, mode, change, slide, adjust, onPath, continuum, label } =
+    voice;
+  useEffect(() => {
+    stopRecording();
+    setError('');
+  }, [controls]);
+  useEffect(() => {
+    if (playing) stopRecording();
+  }, [playing]);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState('');
   const mark = mode === 'breathy' ? '̤' : '̰';
@@ -140,35 +188,7 @@ export function PhonationLab({
       }
     }
   }
-  function change(next: Phonation) {
-    stopRecording();
-    setMode(next);
-    setControls({ ...phonationPresets[next].controls });
-    const index = phonationContinuum.indexOf(next);
-    setOnPath(index >= 0);
-    if (index >= 0) setContinuum(index);
-    setError('');
-  }
-  function slide(value: number) {
-    stopRecording();
-    setContinuum(value);
-    setOnPath(true);
-    setControls(samplePhonationContinuum(value));
-    setMode(Number.isInteger(value) ? phonationContinuum[value]! : null);
-    setError('');
-  }
-  function adjust(key: keyof PhonationControls, value: number) {
-    stopRecording();
-    setControls((p) => ({ ...p, [key]: value }));
-    setMode(null);
-    setOnPath(false);
-    setError('');
-  }
-  const label = mode
-    ? phonationLabels[mode]
-    : onPath
-      ? `${phonationLabels[phonationContinuum[Math.floor(continuum)]!]} → ${phonationLabels[phonationContinuum[Math.ceil(continuum)]!]}`
-      : '自由组合 · 不自动判定发声态';
+  const { tone, noise } = glottalSource(controls);
   const frame = phonationControlFrame(controls, 0.25);
   const trace = Array.from({ length: 121 }, (_, i) => {
     const f = phonationControlFrame(controls, i / 120);
@@ -325,7 +345,6 @@ export function PhonationLab({
                 可切换到常态浊声、气声或嘎裂声，听已有的 [a] 参照。
               </p>
             )}
-            <RecordingPanel clock={clock} />
             <details>
               <summary>来源、署名与更多语言示例</summary>
               <p>
@@ -371,8 +390,20 @@ export function PhonationLab({
         </div>
         <div className="phonation-settings">
           <h3 className="phonation-section-title">
-            发声态预设 <span>选择并观察</span>
+            发声态预设 <span>与元音合成联动</span>
           </h3>
+          <div className="voice-preview">
+            <button type="button" className="ac-listen" onClick={toggle}>
+              {playing ? '停止试听' : `合成 [${symbol}]`}
+            </button>
+            <span>
+              {!tone && !noise
+                ? '当前声门条件下无声'
+                : playing
+                  ? '调节下方参数可实时听变化'
+                  : '固定元音，对比不同发声态'}
+            </span>
+          </div>
           <div className="phonation-options" aria-label="常见基本发声态">
             {phonationGroups[0]!.modes.map((m) => (
               <button
@@ -441,11 +472,25 @@ export function PhonationLab({
               </div>
             ))}
           </div>
+          <div className="phonation-analysis">
+            {activeRecording ? (
+              <RecordingPanel
+                clock={clock}
+                sourceLabel={
+                  '公开录音 · ' +
+                  (availableRecordings.find((r) => r.url === activeRecording)
+                    ?.label ?? '[a]')
+                }
+              />
+            ) : (
+              <SynthPanel monitor={monitor} playing={playing} toggle={toggle} />
+            )}
+          </div>
         </div>
       </div>
       <footer className="phonation-footer">
         <p className="chart-note">
-          慢放教学示意 · 参数不对应真实生理刻度 · 录音不随调节合成
+          慢放教学示意 · 参数不对应真实生理刻度 · 只改变合成音，保留原始录音
         </p>
         <details className="phonation-scope">
           <summary>分类依据、术语差异与模型范围</summary>
@@ -453,7 +498,8 @@ export function PhonationLab({
             常见基本态与复合态。中文译名并非完全统一；这里用“弛声（松声）”，并把无周期振动的耳语声与耳语浊声分开。
           </p>
           <p className="chart-note">
-            绘图省略声带上方遮挡结构，动画大幅慢放；参数为归一化的显示控制，不模拟肌肉、真实压力阈值、黏膜波或音高。录音播放时按播放位置驱动慢速示意周期，未测量声带运动。此处参数不参与元音合成。
+            绘图省略声带上方遮挡结构，动画大幅慢放；参数为归一化的显示控制，不模拟肌肉、真实压力阈值、黏膜波或音高。录音播放时按播放位置驱动慢速示意周期，未测量声带运动。六项参数同时调节合成声源，基频由
+            F0 单独控制。
           </p>
           <p>
             “紧声／僵声”与“挤喉发声”的用法有重叠，此处分别展示较轻与较强内收；不是宣称二者具有跨语言通用边界。气声和耳语浊声也有不同的命名传统。

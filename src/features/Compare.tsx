@@ -92,6 +92,11 @@ export function Compare({
         {[sa, sb].map((s, i) => {
           const sync = listening === i ? clock.gesture : undefined;
           const sampled = sync ?? sampleAnimation(s, anim.progress);
+          const displayPose = sync
+            ? clock.poseFor(preset(s))
+            : anim.presentation
+              ? sampled.pose
+              : preset(s);
           return (
             <article
               className={`vocal-panel compare-card ${i ? 'comparison-b' : ''}`}
@@ -134,7 +139,7 @@ export function Compare({
                 airstream={s.airstream}
                 compact
                 lateral={sync?.lateral ?? s.airflow === 'lateral'}
-                pose={sync || anim.presentation ? sampled.pose : preset(s)}
+                pose={displayPose}
                 overlay={
                   overlay
                     ? anim.presentation
@@ -161,10 +166,7 @@ export function Compare({
               />
               <div className="insets">
                 <Glottis
-                  openness={
-                    (sync || anim.presentation ? sampled.pose : preset(s))
-                      .glottis
-                  }
+                  openness={displayPose.glottis}
                   voiced={sync?.voiced ?? s.voiced}
                   phase={sync ? clock.phase : undefined}
                   animated={!anim.reduced && (!sync || clock.playing)}

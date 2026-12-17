@@ -2,11 +2,15 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Consonant, Pose } from '../domain/phonetics';
 import { animationPresets } from '../data/animation-presets';
 import { interpolate, preset, rest } from './geometry';
+export function ease(t: number) {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+}
 export function sampleAnimation(sound: Consonant, t: number) {
   if (sound.airstream !== 'pulmonic-egressive') {
     const target = preset(sound);
-    const closing = Math.min(1, t / 0.25);
-    const release = Math.max(0, Math.min(1, (t - 0.58) / 0.18));
+    const closing = ease(t / 0.25);
+    const release = ease((t - 0.58) / 0.18);
     const compressed = structuredClone(target);
     if (sound.airstream === 'click') compressed.tongue.front.y -= 8;
     let pose = interpolate(rest, compressed, closing);
@@ -25,7 +29,7 @@ export function sampleAnimation(sound: Consonant, t: number) {
       }
       pose = interpolate(pose, opened, release);
     }
-    if (t > 0.82) pose = interpolate(pose, rest, (t - 0.82) / 0.18);
+    if (t > 0.82) pose = interpolate(pose, rest, ease((t - 0.82) / 0.18));
     if (t >= 1) pose = structuredClone(rest);
     const active = t > 0.585 && t < 0.82;
     return {
@@ -60,7 +64,7 @@ export function sampleAnimation(sound: Consonant, t: number) {
   const a = phases[right < 0 ? phases.length - 1 : Math.max(0, right - 1)]!;
   const b = phases[right < 0 ? phases.length - 1 : right]!;
   const u = b.at === a.at ? 0 : (t - a.at) / (b.at - a.at);
-  const shape = a.shape + (b.shape - a.shape) * u;
+  const shape = a.shape + (b.shape - a.shape) * ease(u);
   const target = preset(sound),
     base = { ...rest, glottis: target.glottis };
   let pose = interpolate(base, target, shape);
@@ -69,11 +73,14 @@ export function sampleAnimation(sound: Consonant, t: number) {
     pose = interpolate(
       pose,
       interpolate(base, frication, shape),
-      Math.min(1, (t - 0.43) / 0.1),
+      ease((t - 0.43) / 0.1),
     );
   }
   if (sound.manner === 'trill' && t > 0.2 && t < 0.8) {
-    const amount = 0.5 + 0.5 * Math.sin(t * 140);
+    const amount =
+      (0.5 + 0.5 * Math.sin(t * 140)) *
+      ease((t - 0.2) / 0.04) *
+      ease((0.8 - t) / 0.04);
     if (sound.place === 'bilabial') pose.lowerLip = 1 - 0.16 * amount;
     else if (sound.place === 'uvular') pose.uvula = amount;
     else {
@@ -163,18 +170,20 @@ export function useArticulation(initial: Consonant) {
     setPresentation(false);
     setPose(next);
   }
+  const sampled = sampleAnimation(sound, progress);
   return {
-    pose: presentation ? sampleAnimation(sound, progress).pose : pose,
+    pose: presentation ? sampled.pose : pose,
     select,
     edit,
     progress,
     playing,
     speed,
     setSpeed,
+    pause: () => setPlaying(false),
     play,
     scrub,
     reduced,
     presentation,
-    frame: sampleAnimation(sound, progress),
+    frame: sampled,
   };
 }

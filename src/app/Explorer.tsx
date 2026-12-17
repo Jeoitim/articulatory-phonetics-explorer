@@ -18,7 +18,7 @@ import {
   Code2,
 } from 'lucide-react';
 import { ThemeSwitch } from '../components/ThemeSwitch';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type { Features, Mode, Pose, VariantHint } from '../domain/phonetics';
 import { soundBySymbol } from '../data/consonants';
 import { infer } from '../engine/inference';
@@ -52,7 +52,7 @@ export default function Explorer() {
   const animation = useArticulation(initial);
   const audio = useAudio();
   const sync = audio.clock.gesture;
-  const livePose = sync?.pose ?? animation.pose;
+  const livePose = audio.clock.poseFor(animation.pose);
   const match = useMemo(
     () => infer(animation.pose, features, variantHint),
     [animation.pose, features, variantHint],
@@ -145,7 +145,7 @@ export default function Explorer() {
   }
   function openVowel(v: Vowel) {
     audio.stop();
-    animation.edit(animation.pose);
+    animation.pause();
     setVariantHint(undefined);
     setVowel(v);
     setMode('vowels');
@@ -154,7 +154,7 @@ export default function Explorer() {
     );
   }
   function startComparison(a: string, b: string) {
-    animation.edit(animation.pose);
+    animation.pause();
     setComparison([a, b]);
     setMode('compare');
     void audio.play(b);
@@ -171,6 +171,47 @@ export default function Explorer() {
     animation.select(s);
     audio.stop();
   });
+  const profile = (
+    <SoundCard
+      onVariant={(p, mark) => {
+        const nextFeatures =
+          mark === '̥' || mark === '̊'
+            ? { ...active, voiced: false }
+            : mark === '̬'
+              ? { ...active, voiced: true }
+              : active;
+        setFeatures(nextFeatures);
+        edit(p, mark ? { symbol: active.symbol, mark } : undefined);
+      }}
+      sound={active}
+      features={features}
+      match={mode === 'build' ? match : undefined}
+      onAudio={playCardAudio}
+      audioStatus={audio.status}
+      audio={cardAudio}
+      onReset={resetTeachingPreset}
+    />
+  );
+  // Audio and articulation ticks need not rebuild the hundreds of IPA keys.
+  const atlas = useMemo(
+    () =>
+      mode !== 'vowels' &&
+      mode !== 'compare' && (
+        <IPAChart
+          key={mode}
+          onVowel={openVowel}
+          selected={
+            mode === 'build' &&
+            (match.status === 'none' || match.status === 'unsupported')
+              ? ''
+              : active.symbol
+          }
+          onSelect={select}
+          onCompare={mode === 'explore' ? startComparison : undefined}
+        />
+      ),
+    [mode, active.symbol, match.status, audio.manifest],
+  );
   return (
     <>
       <header className="site-header">
@@ -369,7 +410,16 @@ export default function Explorer() {
                     airstream={features.airstream}
                   />
                 </div>
-                <RecordingPanel clock={audio.clock} />
+                <RecordingPanel
+                  clock={audio.clock}
+                  preview={
+                    mode === 'build' &&
+                    (match.status === 'none' || match.status === 'unsupported')
+                      ? undefined
+                      : cardAudio?.audioUrl
+                  }
+                  onPlay={playCardAudio}
+                />
                 <div className="playback">
                   <button
                     className="play-button"
@@ -440,52 +490,40 @@ export default function Explorer() {
                   </button>
                 </div>
               </section>
-              {mode === 'build' && (
-                <Controls
-                  features={features}
-                  pose={animation.pose}
-                  onFeatures={changeFeatures}
-                  onPose={edit}
-                />
-              )}
             </div>
             <div className="right-column">
-              <SoundCard
-                onVariant={(p, mark) => {
-                  const nextFeatures =
-                    mark === '̥' || mark === '̊'
-                      ? { ...active, voiced: false }
-                      : mark === '̬'
-                        ? { ...active, voiced: true }
-                        : active;
-                  setFeatures(nextFeatures);
-                  edit(p, mark ? { symbol: active.symbol, mark } : undefined);
-                }}
-                sound={active}
-                features={features}
-                match={mode === 'build' ? match : undefined}
-                onAudio={playCardAudio}
-                audioStatus={audio.status}
-                audio={cardAudio}
-                onReset={resetTeachingPreset}
-              />
+              {mode === 'build' ? (
+                <Tabs defaultValue="controls" className="build-tabs">
+                  <TabsList aria-label="构音与匹配">
+                    <TabsTrigger value="controls">
+                      <SlidersHorizontal size={15} />
+                      构音参数
+                    </TabsTrigger>
+                    <TabsTrigger value="match">
+                      最近匹配{' '}
+                      {match.status !== 'none' &&
+                        match.status !== 'unsupported' && (
+                          <b>[{active.symbol}]</b>
+                        )}
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="controls">
+                    <Controls
+                      features={features}
+                      pose={animation.pose}
+                      onFeatures={changeFeatures}
+                      onPose={edit}
+                    />
+                  </TabsContent>
+                  <TabsContent value="match">{profile}</TabsContent>
+                </Tabs>
+              ) : (
+                profile
+              )}
             </div>
           </div>
         )}
-        {mode !== 'vowels' && mode !== 'compare' && (
-          <IPAChart
-            key={mode}
-            onVowel={openVowel}
-            selected={
-              mode === 'build' &&
-              (match.status === 'none' || match.status === 'unsupported')
-                ? ''
-                : active.symbol
-            }
-            onSelect={select}
-            onCompare={mode === 'explore' ? startComparison : undefined}
-          />
-        )}
+        {atlas}
         <footer className="site-footer">
           <div className="footer-identity">
             <span className="footer-brand">

@@ -1,5 +1,5 @@
 'use client';
-import { RecordingPanel } from '../components/RecordingPanel';
+import { RecordingPanel, SynthPanel } from '../components/RecordingPanel';
 import { VowelAcoustics } from '../components/VowelAcoustics';
 import {
   useVowelSynth,
@@ -19,7 +19,7 @@ import { useVowelMotion } from '../engine/vowel-motion';
 import { VocalTract } from '../components/vocal-tract/VocalTract';
 import { FrontMouth } from '../components/vocal-tract/FrontMouth';
 import { Range } from '../components/Controls';
-import { PhonationLab } from './PhonationLab';
+import { PhonationLab, usePhonation } from './PhonationLab';
 
 export function Vowels({ initial }: { initial?: Vowel }) {
   const first = initial ?? vowels[0]!;
@@ -34,11 +34,25 @@ export function Vowels({ initial }: { initial?: Vowel }) {
     () => manual ?? vowelTargets(value),
     [value, manual],
   );
-  const synth = useVowelSynth(f0, formants);
+  const voice = usePhonation();
+  const synth = useVowelSynth(f0, formants, voice.controls);
+  function toggleSynth() {
+    if (synth.playing) stop();
+    else {
+      setPreferSynth(true);
+      play(value, true, formants);
+    }
+  }
+  function chooseVoice(mode: Parameters<typeof voice.change>[0]) {
+    voice.change(mode);
+    setPreferSynth(true);
+    if (audio.clock.playing) play(value, true, formants);
+    else audio.stop();
+  }
   const hasRecording = !!(selected && vowelAudio[selected]);
   const synthetic = preferSynth || !hasRecording;
   const { pose: still, move } = useVowelMotion(() => vowelPose(first));
-  const pose = audio.clock.gesture?.pose ?? still;
+  const pose = audio.clock.poseFor(still);
   function stop() {
     audio.stop();
     synth.stop();
@@ -58,7 +72,7 @@ export function Vowels({ initial }: { initial?: Vowel }) {
     setValue(v);
     setSelected(v.symbol);
     setManual(null);
-    move(vowelPose(v));
+    move(vowelPose(v), false, pose);
     play(v, preferSynth || !vowelAudio[v.symbol], vowelTargets(v));
   }
   useEffect(() => {
@@ -187,18 +201,16 @@ export function Vowels({ initial }: { initial?: Vowel }) {
           select={select}
           tune={tune}
           reset={() => {
+            voice.change('modal');
             setF0(130);
             setManual(null);
           }}
           custom={!!manual}
           playing={synth.playing}
-          toggle={() => {
-            if (synth.playing) stop();
-            else {
-              setPreferSynth(true);
-              play(value, true, formants);
-            }
-          }}
+          toggle={toggleSynth}
+          controls={voice.controls}
+          mode={voice.mode}
+          chooseVoice={chooseVoice}
         />
       </div>
       <div className="right-column vowel-controls">
@@ -348,11 +360,13 @@ export function Vowels({ initial }: { initial?: Vowel }) {
             <output aria-live="polite">
               {synthetic
                 ? synth.error ||
-                  (!hasRecording
-                    ? '此构形无对应实录，已使用合成音。'
-                    : synth.playing
-                      ? '正在合成 · 拖动舌位可连续试听'
-                      : '合成音可随舌位连续变化。')
+                  (voice.mode === 'silent' || voice.mode === 'closure'
+                    ? '当前发声态无声，可切换至常态浊声。'
+                    : !hasRecording
+                      ? '此构形无对应实录，已使用合成音。'
+                      : synth.playing
+                        ? '正在合成 · 拖动舌位可连续试听'
+                        : '播放约 2 秒，拖动舌位可延长试听。')
                 : audio.status || '点击音标即可听示例发音。'}
             </output>
 
@@ -400,7 +414,19 @@ export function Vowels({ initial }: { initial?: Vowel }) {
             value={value.rounding}
             onChange={(n) => adjust('rounding', n)}
           />
-          <RecordingPanel clock={audio.clock} />
+          {synthetic ? (
+            <SynthPanel
+              monitor={synth.monitor}
+              playing={synth.playing}
+              toggle={toggleSynth}
+            />
+          ) : (
+            <RecordingPanel
+              clock={audio.clock}
+              preview={selected ? vowelAudio[selected]?.audioUrl : undefined}
+              onPlay={() => play(value, false, formants)}
+            />
+          )}
           <div
             className="vowel-equivalents-slot"
             aria-hidden={!showEquivalents}
@@ -495,6 +521,11 @@ export function Vowels({ initial }: { initial?: Vowel }) {
         </section>
       </div>
       <PhonationLab
+        monitor={synth.monitor}
+        voice={voice}
+        playing={synth.playing}
+        toggle={toggleSynth}
+        symbol={selected ?? approximation.symbol}
         onPlayRecording={() => {
           audio.stop();
           synth.stop();
