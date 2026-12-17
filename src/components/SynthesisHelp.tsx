@@ -2,7 +2,7 @@ import { Popover } from '@base-ui/react/popover';
 import { CircleHelp, X } from 'lucide-react';
 import { partial, type GlottalSource } from '../engine/glottal-source';
 import {
-  responseDb,
+  tractResponse,
   voiceSpectrum,
   type Formants,
 } from '../engine/vowel-synth';
@@ -11,9 +11,8 @@ type Model = { f: Formants; f0: number; rate: number; source: GlottalSource };
 
 function Diagram({ f, f0, rate, source }: Model) {
   const lines = voiceSpectrum(f0, f, rate, source);
-  const envelope = Array.from({ length: 201 }, (_, i) =>
-    responseDb(i * 25, f, rate),
-  );
+  const response = tractResponse(f, rate);
+  const envelope = Array.from({ length: 201 }, (_, i) => response(i * 25));
   // All three panels share a frequency axis. Noise is schematic.
   const input = lines.map(
     ({ hz }) => 20 * Math.log10(partial(source, Math.round((2 * hz) / f0))),
@@ -116,7 +115,7 @@ export function SynthesisHelp(props: Model) {
         className="synth-question"
         aria-label="元音是怎样合成的？"
       >
-        <CircleHelp size={17} />
+        <CircleHelp size={21} strokeWidth={2.25} />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
@@ -147,10 +146,11 @@ export function SynthesisHelp(props: Model) {
             </p>
             <p>
               <strong>声道塑造音色。</strong>舌位和圆唇度改变
-              F1、F2、F3。三级滤波器让靠近这些频率的成分更突出，听起来就有了不同的元音。
+              F1、F2、F3。模型再估计 F4 和 F5，补足高频共振。切换 [i] 和
+              [u]，听听第二共振峰前后移动时的差别。
             </p>
             <small>
-              图中各谱独立归一化，噪声为示意，未显示微小抖动。喉部参数用于教学近似。
+              图中各谱按稳态目标分别归一化，噪声为示意。合成语谱图显示试听时的实际变化。喉部参数用于教学近似。
             </small>
           </Popover.Popup>
         </Popover.Positioner>

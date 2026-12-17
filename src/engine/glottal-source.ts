@@ -46,12 +46,12 @@ function table(open: number, skew: number, corner: number, paired = false) {
 }
 
 export const pulses = [
-  table(0.84, 0.52, 2.4),
-  table(0.71, 0.59, 4),
-  table(0.59, 0.67, 7),
-  table(0.47, 0.7, 10),
-  table(0.36, 0.74, 13),
-  table(0.38, 0.68, 8, true),
+  table(0.84, 0.52, 3.5),
+  table(0.71, 0.59, 9),
+  table(0.59, 0.67, 24),
+  table(0.47, 0.7, 31),
+  table(0.36, 0.74, 36),
+  table(0.38, 0.68, 19, true),
 ];
 
 export function glottalSource(input: PhonationControls) {
@@ -79,8 +79,8 @@ export function glottalSource(input: PhonationControls) {
     weights,
     tone,
     noise,
-    jitter: 6 + 70 * p.irregularity,
-    shimmer: 0.035 + 0.27 * p.irregularity,
+    jitter: 7 + 70 * p.irregularity,
+    shimmer: 0.045 + 0.27 * p.irregularity,
   };
 }
 

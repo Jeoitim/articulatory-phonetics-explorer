@@ -2442,15 +2442,15 @@ output.notice {
   position: relative;
   margin: 12px 0;
 }
-.acoustics svg {
+:is(.ac-space > svg, .ac-response) {
   display: block;
   width: 100%;
 }
-.acoustics svg text {
+:is(.ac-space > svg, .ac-response) text {
   fill: var(--foreground);
   font: 12px sans-serif;
 }
-.acoustics svg path {
+:is(.ac-space > svg, .ac-response) path {
   fill: none;
   stroke: var(--border);
   stroke-width: 1;
@@ -2752,15 +2752,16 @@ output.notice {
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 6px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--muted);
-  color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
   cursor: pointer;
 }
+.synth-question:focus-visible,
 .synth-question:hover,
 .synth-question[data-popup-open] {
   background: var(--primary);

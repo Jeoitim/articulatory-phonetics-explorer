@@ -1607,7 +1607,13 @@ void test('code point search finds marks without matching unrelated names', () =
 import { recordings } from '../src/data/recording-cues';
 import { gestureAt, trackFor } from '../src/engine/gestures';
 import { measured } from '../src/data/measured-vowels';
-import { responseDb, vowelTargets } from '../src/engine/vowel-synth';
+import {
+  responseDb,
+  tractModel,
+  tractResponse,
+  vowelTargets,
+  type Formants,
+} from '../src/engine/vowel-synth';
 import { spectrogram, displayRate } from '../src/engine/spectrum';
 
 void test('each recorded example has an ordered gesture track with renderable targets', () => {
@@ -1784,5 +1790,42 @@ void test('subharmonics appear for alternating pulses only and the plot drops al
     const model = glottalSource(preset.controls);
     assert.ok(Math.abs(model.weights.reduce((a, b) => a + b, 0) - 1) < 1e-7);
     assert.ok(model.weights.every((n) => n >= 0));
+  }
+});
+
+void test('upper oral resonances stay separated at both ends of the slider range', () => {
+  const extremes: Formants[] = [
+    [200, 600, 1800],
+    [350, 2450, 2550],
+    [1000, 3000, 4000],
+  ];
+  for (const f of [...vowels.map(vowelTargets), ...extremes]) {
+    const { poles } = tractModel(f);
+    assert.equal(poles.length, 5);
+    assert.deepEqual(poles.slice(0, 3), f);
+    assert.ok(poles[3]! > f[2] && poles[4]! > poles[3]!);
+    for (const rate of [44100, 48000]) {
+      const response = tractResponse(f, rate);
+      assert.ok(Math.abs(response(0)) < 1e-6);
+      for (let hz = 0; hz <= 6000; hz += 50)
+        assert.ok(Number.isFinite(response(hz)));
+    }
+  }
+});
+
+void test('the steady [i] spectrum retains audible high formants without overpowering F1', () => {
+  const f = vowelTargets(vowels.find((v) => v.symbol === 'i')!);
+  const source = glottalSource(phonationPresets.modal.controls);
+  for (const rate of [44100, 48000]) {
+    const lines = voiceSpectrum(130, f, rate, source);
+    let total = 0,
+      band = 0;
+    for (const { hz, db } of lines) {
+      const power = 10 ** (db / 10);
+      total += power;
+      if (hz >= 2800 && hz < 3400) band += power;
+    }
+    const relative = 10 * Math.log10(band / total);
+    assert.ok(relative > -22 && relative < -6, String(relative));
   }
 });

@@ -10,50 +10,51 @@ import type { Vowel } from '../data/vowels';
 import { focusMedia } from './media-clock';
 
 export type Formants = [number, number, number];
-export const bandwidths = [80, 100, 140];
+export const bandwidths = [75, 105, 145, 235, 360];
+const shelfFrequencies = [2550, 3500, 4150];
 // Independent teaching targets. Rows: close to open. Columns: front, central, back.
 const spread: Formants[][] = [
   [
-    [270, 2350, 3100],
-    [290, 1700, 2660],
-    [310, 1160, 2500],
+    [255, 2490, 3260],
+    [275, 1860, 2600],
+    [300, 1150, 2650],
   ],
   [
-    [390, 2180, 2890],
-    [430, 1560, 2570],
-    [450, 1110, 2490],
+    [350, 2380, 2920],
+    [450, 1560, 2520],
+    [405, 1250, 2580],
   ],
   [
-    [570, 1930, 2760],
-    [590, 1490, 2520],
-    [620, 1190, 2450],
+    [575, 1920, 2690],
+    [610, 1480, 2570],
+    [635, 1220, 2500],
   ],
   [
-    [800, 1560, 2690],
-    [770, 1320, 2550],
+    [825, 1460, 2660],
+    [735, 1290, 2540],
     [730, 1090, 2440],
   ],
 ];
 const rounded: Formants[][] = [
   [
-    [250, 1810, 2300],
-    [270, 1300, 2230],
-    [290, 760, 2200],
+    [245, 1980, 2420],
+    [265, 1240, 2350],
+    [280, 720, 2330],
   ],
   [
-    [360, 1660, 2270],
-    [395, 1220, 2220],
-    [420, 790, 2300],
+    [335, 1550, 2320],
+    [395, 1060, 2340],
+    [380, 675, 2550],
   ],
   [
-    [535, 1500, 2350],
-    [550, 1190, 2300],
-    [570, 870, 2370],
+    [545, 1490, 2400],
+    [535, 1070, 2400],
+    [535, 740, 2480],
   ],
   [
-    [740, 1340, 2390],
-    [705, 1170, 2350],
-    [675, 950, 2310],
+    [690, 1270, 2310],
+    [665, 1060, 2380],
+    [620, 850, 2430],
   ],
 ];
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -80,22 +81,54 @@ export function vowelTargets(
   ) as Formants;
 }
 
-// Magnitude response of the same three digital resonant low-pass biquads.
-// Web Audio lowpass Q uses dB, while the bandwidth definition here is linear.
-export function responseDb(hz: number, formants: Formants, rate = 48000) {
-  const w = (2 * Math.PI * hz) / rate;
-  return formants.reduce((sum, f, k) => {
+// Five oral resonances, plus broad compensation for the spectral tilt
+// of a finite cascade. Keep the two upper poles away from manual F3.
+// The shelves follow the resonators so intermediate signals stay bounded.
+export function tractModel([f1, f2, f3]: Formants) {
+  const f4 = Math.max(f3 + 415, 3500 + 0.2 * (f3 - 2500));
+  const f5 = Math.max(f4 + 850, 4620 + 0.16 * (f3 - 2500));
+  const open = Math.max(0, Math.min(1, (f1 - 360) / 420));
+  const crowd = Math.max(0, 1 - (f3 - f2) / 500);
+  return {
+    poles: [f1, f2, f3, f4, f5],
+    gains: [16 - 5 * open - 3 * crowd, 18, 18],
+  };
+}
+
+// Web Audio lowpass Q uses dB. For a high shelf with slope S=1, the
+// squared response reduces to a ratio of fourth-order polynomials.
+export function tractResponse(formants: Formants, rate = 48000) {
+  const { poles, gains } = tractModel(formants);
+  const resonators = poles.map((f, k) => {
     const w0 = (2 * Math.PI * f) / rate;
-    const alpha = (Math.sin(w0) * bandwidths[k]!) / (2 * f);
-    const num = ((1 - Math.cos(w0)) * (1 + Math.cos(w))) / 2;
-    return (
-      sum +
-      20 *
-        Math.log10(
-          num / Math.hypot(Math.cos(w) - Math.cos(w0), alpha * Math.sin(w)),
-        )
-    );
-  }, 0);
+    return {
+      c: Math.cos(w0),
+      alpha: (Math.sin(w0) * bandwidths[k]!) / (2 * f),
+    };
+  });
+  const correction = shelfFrequencies.map((f, i) => ({
+    t: Math.tan((Math.PI * f) / rate),
+    g: 10 ** (gains[i]! / 20),
+  }));
+  return (hz: number) => {
+    const w = (2 * Math.PI * hz) / rate,
+      c = Math.cos(w),
+      s = Math.sin(w),
+      t = Math.tan(w / 2);
+    let power = 1;
+    for (const r of resonators) {
+      const num = ((1 - r.c) * (1 + c)) / 2;
+      power *= (num * num) / ((c - r.c) ** 2 + (r.alpha * s) ** 2);
+    }
+    for (const { t: cut, g } of correction) {
+      const ratio = (t / cut) ** 4;
+      power *= (1 + ratio * g) / (1 + ratio / g);
+    }
+    return 10 * Math.log10(Math.max(power, 1e-18));
+  };
+}
+export function responseDb(hz: number, formants: Formants, rate = 48000) {
+  return tractResponse(formants, rate)(hz);
 }
 
 // Steady periodic component before compression. Use the same Fourier tables
@@ -108,23 +141,25 @@ export function voiceSpectrum(
 ) {
   const lines: { hz: number; db: number }[] = [];
   if (!source.tone) return lines;
+  const response = tractResponse(f, rate);
   for (let k = 1; k < pulses[0]!.real.length && (k * f0) / 2 <= 5000; k++) {
     const amp = partial(source, k);
     if (amp < 1e-6) continue;
     const hz = (k * f0) / 2;
-    lines.push({ hz, db: 20 * Math.log10(amp) + responseDb(hz, f, rate) });
+    lines.push({ hz, db: 20 * Math.log10(amp) + response(hz) });
   }
   return lines;
 }
 
 // Estimate the RMS response to unit white noise after the aspiration
-// high-pass (Butterworth) and the same three resonances as the voiced source.
+// high-pass (Butterworth) and the same five resonances as the voiced source.
 function noiseResponse(f: Formants, rate: number) {
+  const response = tractResponse(f, rate);
   let power = 0;
   for (let hz = 10; hz < 6000; hz += 20) {
     const ratio =
       Math.tan((Math.PI * 500) / rate) / Math.tan((Math.PI * hz) / rate);
-    power += 10 ** (responseDb(hz, f, rate) / 10) / (1 + ratio ** 4);
+    power += 10 ** (response(hz) / 10) / (1 + ratio ** 4);
   }
   return Math.sqrt((power * 40) / (3 * rate));
 }
@@ -137,6 +172,12 @@ export interface VoiceMonitor {
 }
 export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
   const filters = bandwidths.map(() => ctx.createBiquadFilter());
+  const shelves = shelfFrequencies.map((freq) => {
+    const node = ctx.createBiquadFilter();
+    node.type = 'highshelf';
+    node.frequency.value = freq;
+    return node;
+  });
   const envelope = ctx.createGain();
   envelope.gain.value = 0;
   const limiter = ctx.createDynamicsCompressor();
@@ -158,12 +199,23 @@ export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
     sources.push(node);
     return node;
   }
+  // Air noise passes through the same tract but is strongest during
+  // glottal opening. Whisper remains unmodulated even with a nominal F0.
   const air = ctx.createGain();
+  const gate = ctx.createGain();
+  const phase = ctx.createOscillator();
+  const depth = ctx.createGain();
+  phase.connect(depth).connect(gate.gain);
+  sources.push(phase);
   const high = ctx.createBiquadFilter();
   high.type = 'highpass';
   high.frequency.value = 500;
   high.Q.value = 20 * Math.log10(Math.SQRT1_2);
-  randomLoop(ctx.sampleRate).connect(high).connect(air).connect(filters[0]!);
+  randomLoop(ctx.sampleRate)
+    .connect(high)
+    .connect(gate)
+    .connect(air)
+    .connect(filters[0]!);
 
   const jitter = ctx.createGain(),
     shimmer = ctx.createGain(),
@@ -171,6 +223,21 @@ export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
   randomLoop(51).connect(jitter);
   randomLoop(38).connect(shimmer).connect(voiced.gain);
   voiced.connect(filters[0]!);
+  // One shared detune signal keeps the double-period pulse tables and
+  // the aspiration gate phase locked, including during live pitch edits.
+  const contour = ctx.createConstantSource();
+  const drift = ctx.createGain();
+  const breath = ctx.createGain();
+  const color = ctx.createConstantSource();
+  const movement = ctx.createGain();
+  const pitch = ctx.createGain();
+  randomLoop(4.2).connect(drift).connect(pitch);
+  randomLoop(5.7).connect(breath).connect(voiced.gain);
+  contour.connect(movement).connect(pitch);
+  color.connect(shelves[0]!.gain);
+  jitter.connect(pitch);
+  pitch.connect(phase.detune);
+  sources.push(contour, color);
   const bank = pulses.map(({ real, imag }) => {
     const osc = ctx.createOscillator();
     osc.setPeriodicWave(
@@ -178,13 +245,12 @@ export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
     );
     const level = ctx.createGain();
     osc.connect(level).connect(voiced);
-    jitter.connect(osc.detune);
+    pitch.connect(osc.detune);
     sources.push(osc);
     return { osc, level };
   });
-  filters[0]!.connect(filters[1]!);
-  filters[1]!.connect(filters[2]!);
-  filters[2]!.connect(envelope);
+  const chain = [...filters, ...shelves];
+  chain.forEach((node, i) => node.connect(chain[i + 1] ?? envelope));
   envelope.connect(limiter);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 32768;
@@ -198,23 +264,47 @@ export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
 
   // Schedule on the audio clock. A backgrounded tab must never sustain a
   // note indefinitely. New targets extend the same note without re-attacking.
-  function extend(now: number) {
-    envelope.gain.cancelScheduledValues(now);
-    envelope.gain.setTargetAtTime(1, now, 0.024);
-    monitor.until = now + previewSeconds;
-    envelope.gain.setTargetAtTime(0, monitor.until - 0.115, 0.019);
-    sources.forEach((s) => s.stop(monitor.until));
+  function extend(now: number, initial: boolean, natural: boolean) {
+    const end = now + previewSeconds;
+    monitor.until = end;
+    // Do not retrigger the onset when a vowel is dragged. Only renew
+    // the release, gently returning from any fade already in progress.
+    const level = envelope.gain;
+    level.cancelScheduledValues(now);
+    level.setTargetAtTime(1, now, initial ? 0.036 : 0.045);
+    if (natural) level.setTargetAtTime(0.85, now + 0.24, 0.74);
+    level.setTargetAtTime(
+      0,
+      end - (natural ? 0.265 : 0.13),
+      natural ? 0.048 : 0.021,
+    );
+    const cents = contour.offset;
+    cents.cancelScheduledValues(now);
+    if (initial) {
+      cents.setValueAtTime(38, now);
+      cents.setTargetAtTime(109, now, 0.052);
+      cents.setTargetAtTime(18, now + 0.13, 0.32);
+    } else cents.setTargetAtTime(0, now, 0.11);
+    cents.setTargetAtTime(-68, now + 0.66, 0.58);
+    cents.setTargetAtTime(-214, end - 0.38, 0.185);
+    // Slightly softer closure at onset and as breath pressure falls.
+    color.offset.cancelScheduledValues(now);
+    if (initial) color.offset.setValueAtTime(natural ? -5 : 0, now);
+    color.offset.setTargetAtTime(0, now, 0.075);
+    if (natural) color.offset.setTargetAtTime(-5, end - 0.38, 0.15);
+    sources.forEach((s) => s.stop(end));
   }
 
   function tune(
     f0: number,
     formants: Formants,
     controls = phonationPresets.modal.controls,
+    natural = true,
     initial = false,
   ) {
     const now = ctx.currentTime;
     if (stopped || (!initial && now >= monitor.until)) return;
-    if (!initial) extend(now);
+    if (!initial) extend(now, false, natural);
     function smooth(p: AudioParam, value: number) {
       if (initial) p.setValueAtTime(value, now);
       else p.setTargetAtTime(value, now, 0.023);
@@ -225,12 +315,24 @@ export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
       0,
     );
     const gain = (0.05 * model.tone) / Math.sqrt(Math.max(0.3, energy));
-    smooth(jitter.gain, model.jitter);
-    smooth(shimmer.gain, model.shimmer);
+    smooth(jitter.gain, natural ? model.jitter : 70 * controls.irregularity);
+    smooth(
+      shimmer.gain,
+      natural ? model.shimmer : 0.27 * controls.irregularity,
+    );
+    smooth(phase.frequency, f0);
+    smooth(depth.gain, -0.63 * model.tone);
+    smooth(movement.gain, natural ? 1 : 0);
+    smooth(drift.gain, natural ? 16 : 0);
+    smooth(breath.gain, natural ? 0.076 : 0);
+    const aspiration = Math.hypot(
+      model.noise,
+      natural ? 0.021 * model.tone : 0,
+    );
     smooth(
       air.gain,
-      model.noise
-        ? (0.061 * model.noise) /
+      aspiration
+        ? (0.061 * aspiration) /
             Math.max(0.04, noiseResponse(formants, ctx.sampleRate))
         : 0,
     );
@@ -238,9 +340,11 @@ export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
       smooth(osc.frequency, f0 / 2);
       smooth(level.gain, model.weights[i]! * gain);
     });
+    const tract = tractModel(formants);
+    shelves.forEach((node, i) => smooth(node.gain, tract.gains[i]!));
     filters.forEach((f, i) => {
-      smooth(f.frequency, formants[i]!);
-      smooth(f.Q, 20 * Math.log10(formants[i]! / bandwidths[i]!));
+      smooth(f.frequency, tract.poles[i]!);
+      smooth(f.Q, 20 * Math.log10(tract.poles[i]! / bandwidths[i]!));
     });
   }
   return {
@@ -250,12 +354,13 @@ export function makeVoice(ctx: BaseAudioContext, onFinish?: () => void) {
       f0: number,
       f: Formants,
       controls = phonationPresets.modal.controls,
+      natural = true,
     ) => {
-      tune(f0, f, controls, true);
+      tune(f0, f, controls, natural, true);
       const now = ctx.currentTime;
       sources.forEach((s) => s.start(now));
       monitor.started = now;
-      extend(now);
+      extend(now, true, natural);
     },
     stop: () => {
       const now = ctx.currentTime;
@@ -273,6 +378,7 @@ export function useVowelSynth(
   f0: number,
   formants: Formants,
   controls: PhonationControls,
+  natural: boolean,
 ) {
   const ctx = useRef<AudioContext | null>(null);
   const voice = useRef<ReturnType<typeof makeVoice> | null>(null);
@@ -281,8 +387,8 @@ export function useVowelSynth(
   const [error, setError] = useState('');
   const [rate, setRate] = useState(48000);
   useEffect(() => {
-    voice.current?.tune(f0, formants, controls);
-  }, [f0, formants, controls]);
+    voice.current?.tune(f0, formants, controls, natural);
+  }, [f0, formants, controls, natural]);
   useEffect(
     () => () => {
       voice.current?.stop();
@@ -311,7 +417,7 @@ export function useVowelSynth(
         }
       });
       voice.current = live;
-      live.start(f0, f, controls);
+      live.start(f0, f, controls, natural);
       setMonitor(live.monitor);
       setPlaying(true);
       void context.resume().catch(() => {

@@ -96,17 +96,17 @@ export function usePhonation() {
 export function PhonationLab({
   voice,
   monitor,
+  synthError,
   playing,
   toggle,
-  symbol,
   onPlayRecording,
   player,
 }: {
   voice: ReturnType<typeof usePhonation>;
   monitor?: VoiceMonitor;
+  synthError: string;
   playing: boolean;
   toggle: () => void;
-  symbol: string;
   onPlayRecording: () => void;
   player: RefObject<HTMLAudioElement | null>;
 }) {
@@ -394,14 +394,15 @@ export function PhonationLab({
           </h3>
           <div className="voice-preview">
             <button type="button" className="ac-listen" onClick={toggle}>
-              {playing ? '停止试听' : `合成 [${symbol}]`}
+              {playing ? '停止试听' : '合成 [a]'}
             </button>
             <span>
-              {!tone && !noise
-                ? '当前声门条件下无声'
-                : playing
-                  ? '调节下方参数可实时听变化'
-                  : '固定元音，对比不同发声态'}
+              {synthError ||
+                (!tone && !noise
+                  ? '当前声门条件下无声'
+                  : playing
+                    ? '调节下方参数可实时听变化'
+                    : '固定 [a]，对比不同发声态')}
             </span>
           </div>
           <div className="phonation-options" aria-label="常见基本发声态">

@@ -9,7 +9,8 @@ import {
 } from '../engine/phonation';
 import { glottalSource, type GlottalSource } from '../engine/glottal-source';
 import { SynthesisHelp } from './SynthesisHelp';
-import { responseDb, voiceSpectrum } from '../engine/vowel-synth';
+import { Toggle } from './Controls';
+import { tractResponse, voiceSpectrum } from '../engine/vowel-synth';
 import { vowels, type Vowel } from '../data/vowels';
 
 const x = (f: number) => 40 + ((3000 - f) * 360) / 2600;
@@ -114,9 +115,8 @@ const Response = memo(function Response({
   f0: number;
   rate: number;
 }) {
-  const values = Array.from({ length: 501 }, (_, i) =>
-    responseDb(i * 10, f, rate),
-  );
+  const response = tractResponse(f, rate);
+  const values = Array.from({ length: 501 }, (_, i) => response(i * 10));
   const max = Math.max(...values);
   const h = (db: number, peak: number) =>
     24 + Math.max(0, Math.min(145, ((peak - db) * 145) / 65));
@@ -191,7 +191,11 @@ export const VowelAcoustics = memo(function VowelAcoustics({
   controls,
   mode,
   chooseVoice,
+  natural,
+  setNatural,
 }: {
+  natural: boolean;
+  setNatural: (value: boolean) => void;
   controls: PhonationControls;
   mode: Phonation | null;
   chooseVoice: (mode: Phonation) => void;
@@ -273,6 +277,16 @@ export const VowelAcoustics = memo(function VowelAcoustics({
           : source.noise
             ? '仅气流噪声，无周期振动'
             : '当前无声，仅显示声道频响'}
+      </p>
+      <Toggle label="自然起伏" checked={natural} onChange={setNatural} />
+      <p className="ac-caption">
+        {!source.tone
+          ? source.noise
+            ? '当前仅有气流噪声，F0 不起作用。'
+            : '当前声门条件下无声。'
+          : natural
+            ? '以 F0 为参考，起声略扬，收声渐低。'
+            : '保持稳定音高，便于对照音色。'}
       </p>
       <div className="ac-sliders">
         {[f0, ...f].map((n, i) => (

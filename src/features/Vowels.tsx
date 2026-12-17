@@ -21,13 +21,17 @@ import { FrontMouth } from '../components/vocal-tract/FrontMouth';
 import { Range } from '../components/Controls';
 import { PhonationLab, usePhonation } from './PhonationLab';
 
+const demoVowel = vowels.find((v) => v.symbol === 'a')!;
+const demoFormants = vowelTargets(demoVowel);
+
 export function Vowels({ initial }: { initial?: Vowel }) {
-  const first = initial ?? vowels[0]!;
+  const first = initial ?? demoVowel;
   const audio = useAudio(vowelAudio);
   const phonationPlayer = useRef<HTMLAudioElement>(null);
   const [value, setValue] = useState<Vowel>(first);
   const [selected, setSelected] = useState<string | null>(first.symbol);
   const [preferSynth, setPreferSynth] = useState(false);
+  const [natural, setNatural] = useState(true);
   const [f0, setF0] = useState(130);
   const [manual, setManual] = useState<Formants | null>(null);
   const formants = useMemo(
@@ -35,7 +39,19 @@ export function Vowels({ initial }: { initial?: Vowel }) {
     [value, manual],
   );
   const voice = usePhonation();
-  const synth = useVowelSynth(f0, formants, voice.controls);
+  const synth = useVowelSynth(f0, formants, voice.controls, natural);
+  // The phonation comparison always uses [a], even while the chart
+  // is on a different vowel or the user has edited its formants.
+  const demo = useVowelSynth(f0, demoFormants, voice.controls, natural);
+  function toggleDemo() {
+    if (demo.playing) demo.stop();
+    else {
+      audio.stop();
+      synth.stop();
+      phonationPlayer.current?.pause();
+      demo.play(demoFormants);
+    }
+  }
   function toggleSynth() {
     if (synth.playing) stop();
     else {
@@ -45,6 +61,9 @@ export function Vowels({ initial }: { initial?: Vowel }) {
   }
   function chooseVoice(mode: Parameters<typeof voice.change>[0]) {
     voice.change(mode);
+    preferSynthesis();
+  }
+  function preferSynthesis() {
     setPreferSynth(true);
     if (audio.clock.playing) play(value, true, formants);
     else audio.stop();
@@ -54,11 +73,13 @@ export function Vowels({ initial }: { initial?: Vowel }) {
   const { pose: still, move } = useVowelMotion(() => vowelPose(first));
   const pose = audio.clock.poseFor(still);
   function stop() {
+    demo.stop();
     audio.stop();
     synth.stop();
     phonationPlayer.current?.pause();
   }
   function play(v: Vowel, asSynth: boolean, f: Formants) {
+    demo.stop();
     phonationPlayer.current?.pause();
     if (asSynth) {
       audio.stop();
@@ -99,6 +120,7 @@ export function Vowels({ initial }: { initial?: Vowel }) {
     setSelected(null);
     setValue(next);
     move(vowelPose(next), true);
+    demo.stop();
     if (follow && !synth.playing) synth.play(vowelTargets(next));
   }
   function adjust(key: 'height' | 'backness' | 'rounding', n: number) {
@@ -142,9 +164,9 @@ export function Vowels({ initial }: { initial?: Vowel }) {
                 <Play size={16} />
               </button>
               <button
-                onClick={() => select(vowels[0]!)}
-                title="恢复 i"
-                aria-label="恢复 i"
+                onClick={() => select(demoVowel)}
+                title="恢复 a"
+                aria-label="恢复 a"
               >
                 <RotateCcw size={16} />
               </button>
@@ -196,6 +218,11 @@ export function Vowels({ initial }: { initial?: Vowel }) {
         <VowelAcoustics
           f={formants}
           f0={f0}
+          natural={natural}
+          setNatural={(enabled) => {
+            setNatural(enabled);
+            preferSynthesis();
+          }}
           rate={synth.rate}
           selected={selected}
           select={select}
@@ -203,6 +230,7 @@ export function Vowels({ initial }: { initial?: Vowel }) {
           reset={() => {
             voice.change('modal');
             setF0(130);
+            setNatural(true);
             setManual(null);
           }}
           custom={!!manual}
@@ -521,12 +549,13 @@ export function Vowels({ initial }: { initial?: Vowel }) {
         </section>
       </div>
       <PhonationLab
-        monitor={synth.monitor}
+        monitor={demo.monitor}
+        synthError={demo.error}
         voice={voice}
-        playing={synth.playing}
-        toggle={toggleSynth}
-        symbol={selected ?? approximation.symbol}
+        playing={demo.playing}
+        toggle={toggleDemo}
         onPlayRecording={() => {
+          demo.stop();
           audio.stop();
           synth.stop();
         }}
