@@ -119,9 +119,7 @@ export function SoundCard({
             <span>主动调音变体</span>
             <div>
               <button
-                onClick={() =>
-                  onReset ? onReset() : onVariant(preset(sound))
-                }
+                onClick={() => (onReset ? onReset() : onVariant(preset(sound)))}
               >
                 教学预设
               </button>
@@ -241,7 +239,7 @@ export function SoundCard({
                 {audio.speaker} · {audio.license}
               </summary>
               <p>
-                示例不代表唯一标准实现；录音可能含元音上下文，与慢动作示意不逐帧同步。
+                录音驱动剖面按分段近似演示。慢动作可独立查看，不代表唯一发音方式。
               </p>
               <a href={audio.licenseUrl} target="_blank" rel="noreferrer">
                 许可详情 ↗

@@ -10,6 +10,7 @@ import type { Phonation, PhonationControls } from '../../engine/phonation';
 
 export function VocalFolds({
   mode = 'modal',
+  phase: syncedPhase,
   animated = true,
   tension,
   controls,
@@ -19,6 +20,7 @@ export function VocalFolds({
   detailed = false,
 }: {
   mode?: Phonation;
+  phase?: number;
   animated?: boolean;
   tension?: number;
   controls?: PhonationControls;
@@ -28,9 +30,9 @@ export function VocalFolds({
   detailed?: boolean;
 }) {
   const id = useId().replaceAll(':', '');
-  const [phase, setPhase] = useState(0.25);
+  const [freePhase, setPhase] = useState(0.25);
   useEffect(() => {
-    if (!animated || open || closed) return;
+    if (syncedPhase !== undefined || !animated || open || closed) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     let handle = 0;
     const tick = (now: number) => {
@@ -47,7 +49,8 @@ export function VocalFolds({
       cancelAnimationFrame(handle);
       media.removeEventListener('change', update);
     };
-  }, [animated, open, closed]);
+  }, [animated, open, closed, syncedPhase !== undefined]);
+  const phase = syncedPhase ?? freePhase;
   const f = controls
     ? phonationControlFrame(controls, phase)
     : phonationFrame(mode, phase, tension);

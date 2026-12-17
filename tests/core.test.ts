@@ -1569,3 +1569,139 @@ void test('epiglottic lower attachment is rendered together with its free leaf',
   );
   assert.ok(html.includes('会厌 · Epiglottis'));
 });
+
+import { findConsonants, ipaQuery } from '../src/engine/ipa-search';
+
+void test('IPA search keeps all consonants distinct across chart sections', () => {
+  const lookup = (q: string) =>
+    findConsonants(consonants, q).map((s) => s.symbol);
+  for (const { symbol } of consonants) {
+    const codes = Array.from(
+      symbol,
+      (c) => 'U+' + c.codePointAt(0)!.toString(16),
+    ).join(' ');
+    assert.deepEqual(lookup(symbol), [symbol]);
+    assert.deepEqual(lookup(codes), [symbol]);
+  }
+  for (const q of ['tɕ', '[t͜ɕ]', 'U+0074 U+0361 U+0255'])
+    assert.deepEqual(lookup(q), ['t͡ɕ']);
+  assert.deepEqual(lookup(' u+0255 '), ['ɕ']);
+  assert.deepEqual(lookup('c\u0327'), ['ç']);
+  assert.deepEqual(lookup('U+0063'), ['c']);
+  assert.deepEqual(lookup('U+110000'), []);
+  assert.deepEqual(lookup('U+D800'), []);
+  assert.ok(lookup('龈腭').includes('ɕ'));
+  assert.ok(lookup('postalveolar voiceless').includes('ʃ'));
+  assert.equal(ipaQuery('U+0325'), '\u0325');
+});
+
+void test('code point search finds marks without matching unrelated names', () => {
+  const markup = renderToStaticMarkup(
+    createElement(IPAMarks, { query: 'U+0325' }),
+  );
+  assert.ok(markup.includes('清化'));
+  assert.ok(!markup.includes('送气'));
+  assert.ok(!markup.includes('主重音'));
+});
+
+import { recordings } from '../src/data/recording-cues';
+import { gestureAt, trackFor } from '../src/engine/gestures';
+import { measured } from '../src/data/measured-vowels';
+import { responseDb, vowelTargets } from '../src/engine/vowel-synth';
+import { spectrogram, displayRate } from '../src/engine/spectrum';
+
+void test('each recorded example has an ordered gesture track with renderable targets', () => {
+  const manifest = JSON.parse(
+    readFileSync('public/audio/manifest.json', 'utf8'),
+  ) as Record<string, { audioUrl: string }>;
+  const paths = [
+    ...Object.values(manifest).map((v) => v.audioUrl),
+    ...Object.values(ipaReferenceLocalAudio),
+  ];
+  assert.equal(new Set(paths).size, 324);
+  assert.equal(Object.keys(recordings).length, 324);
+  for (const path of paths) {
+    const track = trackFor(path)!;
+    assert.ok(track, path);
+    const [duration, cues] = track;
+    assert.ok(duration > 0 && cues.length > 0);
+    let previous = 0;
+    for (const [start, end, token, release] of cues) {
+      assert.ok(start >= previous && end > start && end <= duration, path);
+      if (release !== undefined)
+        assert.ok(release > start && release < end, path);
+      const frame = gestureAt(track, (start + end) / (2 * duration));
+      assert.equal(frame.token, token, path);
+      assert.ok(Number.isFinite(frame.pose.tongue.tip.y));
+      previous = end;
+    }
+    assert.equal(gestureAt(track, 1).phase, '停顿');
+  }
+});
+
+void test('scrubbing follows both frication intervals, the context vowel, silence and release', () => {
+  const sh = trackFor('/audio/283.ogg')!;
+  assert.equal(gestureAt(sh, 0.12).flow, 'turbulent');
+  assert.equal(gestureAt(sh, 0.28).token, 'V');
+  assert.equal(gestureAt(sh, 0.5).flow, 'off');
+  assert.equal(gestureAt(sh, 0.72).flow, 'turbulent');
+  const t = trackFor('/audio/74.ogg')!;
+  assert.equal(gestureAt(t, 190 / t[0]).flow, 'off');
+  assert.equal(gestureAt(t, 236 / t[0]).flow, 'burst');
+  assert.equal(gestureAt(t, 1330 / t[0]).flow, 'burst');
+  assert.deepEqual(gestureAt(sh, 0.12), gestureAt(sh, 0.12));
+});
+
+void test('real vowel measurements and continuously adjustable synthesis stay separate', () => {
+  assert.equal(Object.keys(measured).length, 28);
+  for (const v of vowels) {
+    const [a, b, c] = measured[v.symbol]!;
+    assert.ok(a > 150 && a < b && b < c && c < 5000);
+  }
+  assert.deepEqual(
+    vowelTargets(vowels.find((v) => v.symbol === 'ɑ')!),
+    [730, 1090, 2440],
+  );
+  for (const v of [...vowels, ...apicalVowels]) {
+    const f = vowelTargets(v);
+    assert.ok(f[0] + 100 <= f[1] && f[1] + 100 <= f[2]);
+    assert.ok(
+      vowelTargets({ ...v, rounding: 1 })[1] <
+        vowelTargets({ ...v, rounding: 0 })[1],
+    );
+    for (const n of [0, 130, 500, 1000, 3000, 5000])
+      assert.ok(Number.isFinite(responseDb(n, f)));
+    assert.ok(Math.abs(responseDb(0, f)) < 1e-6);
+  }
+});
+
+void test('wideband STFT localizes a known sinusoid and does not amplify silence', () => {
+  const a = Float32Array.from({ length: displayRate }, (_, i) =>
+    i < 8000 ? Math.sin((2 * Math.PI * i * 1000) / displayRate) : 0,
+  );
+  const { db, bins, peaks } = spectrogram(a, 100);
+  const slice = db.slice(25 * bins, 26 * bins);
+  assert.equal(slice.indexOf(Math.max(...slice)), 16);
+  assert.ok(peaks[25]! > 0.95 && peaks[75] === 0);
+  assert.ok(db[25 * bins + 16]! > db[75 * bins + 16]! + 60);
+});
+
+import { findVowels } from '../src/engine/ipa-search';
+void test('the shared search finds vowels without matching incidental letters in English consonant names', () => {
+  assert.deepEqual(findConsonants(consonants, '[i]'), []);
+  assert.deepEqual(
+    findVowels('U+0259').map((v) => v.symbol),
+    ['ə'],
+  );
+  assert.deepEqual(
+    findVowels('close front rounded vowel')
+      .map((v) => v.symbol)
+      .includes('y'),
+    true,
+  );
+  assert.ok(!findVowels('rounded').some((v) => v.symbol === 'i'));
+  assert.deepEqual(
+    findVowels('舌尖后').map((v) => v.symbol),
+    ['ʅ'],
+  );
+});

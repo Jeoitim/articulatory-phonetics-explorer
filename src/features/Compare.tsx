@@ -1,3 +1,5 @@
+import { RecordingPanel } from '../components/RecordingPanel';
+import type { MediaClock } from '../engine/media-clock';
 import { useState } from 'react';
 import { Play, Pause, Volume2, ArrowRightLeft } from 'lucide-react';
 import {
@@ -13,21 +15,41 @@ import { useArticulation, sampleAnimation } from '../engine/animation';
 import { preset } from '../engine/geometry';
 import { VocalTract } from '../components/vocal-tract/VocalTract';
 import { Glottis, TongueInset } from '../components/vocal-tract/Insets';
+import { IPAChart } from '../components/IPAChart';
 import { Range, Toggle } from '../components/Controls';
-export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
-  const [a, setA] = useState('s'),
-    [b, setB] = useState('ʃ'),
-    [overlay, setOverlay] = useState(false);
+export function Compare({
+  sounds: [a, b],
+  clock,
+  onChange,
+  onAudio,
+  onStop,
+  audioStatus,
+}: {
+  sounds: [string, string];
+  clock: MediaClock;
+  onChange: (sounds: [string, string]) => void;
+  onAudio: (symbol: string) => void;
+  onStop: () => void;
+  audioStatus: string;
+}) {
+  const [listening, setListening] = useState(1);
+  const [target, setTarget] = useState<0 | 1>(1);
+  const [overlay, setOverlay] = useState(false);
   const sa = soundBySymbol(a),
     sb = soundBySymbol(b);
   const anim = useArticulation(sa);
   function pair(a: string, b: string) {
-    setA(a);
-    setB(b);
+    onStop();
+    onChange([a, b]);
     anim.select(soundBySymbol(a));
   }
-  return (
-    <section className="compare-section">
+  const panel = (
+    <section
+      className="compare-section"
+      id="compare-sounds"
+      tabIndex={-1}
+      aria-label="辅音对比"
+    >
       <div className="compare-intro">
         <div>
           <span className="eyebrow">LISTEN TO THE DIFFERENCE</span>
@@ -41,6 +63,9 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
         <div className="pair-shortcut-list" aria-label="典型对比选项">
           {[
             ['s', 'ʃ'],
+            ['ʃ', 'ɕ'],
+            ['ɕ', 'ç'],
+            ['ʂ', 'ɕ'],
             ['t', 'ʈ'],
             ['x', 'ç'],
             ['t', 'd'],
@@ -59,9 +84,14 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
           ))}
         </div>
       </div>
+      <div className="compare-feedback">
+        <a href="#ipa-chart">从音标表选音 ↓</a>
+        <span role="status">{audioStatus}</span>
+      </div>
       <div className="compare-grid">
         {[sa, sb].map((s, i) => {
-          const sampled = sampleAnimation(s, anim.progress);
+          const sync = listening === i ? clock.gesture : undefined;
+          const sampled = sync ?? sampleAnimation(s, anim.progress);
           return (
             <article
               className={`vocal-panel compare-card ${i ? 'comparison-b' : ''}`}
@@ -90,7 +120,11 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
                 </Select>
                 <button
                   className="icon-button"
-                  onClick={() => onAudio(s.symbol)}
+                  onClick={() => {
+                    anim.select(sa);
+                    setListening(i);
+                    onAudio(s.symbol);
+                  }}
                   aria-label={`播放 ${s.symbol}`}
                 >
                   <Volume2 size={18} />
@@ -99,8 +133,8 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
               <VocalTract
                 airstream={s.airstream}
                 compact
-                lateral={s.airflow === 'lateral'}
-                pose={anim.presentation ? sampled.pose : preset(s)}
+                lateral={sync?.lateral ?? s.airflow === 'lateral'}
+                pose={sync || anim.presentation ? sampled.pose : preset(s)}
                 overlay={
                   overlay
                     ? anim.presentation
@@ -108,7 +142,7 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
                       : preset(i ? sa : sb)
                     : undefined
                 }
-                place={s.place}
+                place={sync?.place ?? s.place}
                 display={{
                   labels: false,
                   zones: true,
@@ -116,25 +150,27 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
                   airflow: true,
                 }}
                 flow={
-                  anim.presentation
+                  sync || anim.presentation
                     ? sampled.flow
                     : s.manner === 'plosive'
                       ? 'off'
                       : 'smooth'
                 }
-                pressure={anim.presentation ? sampled.pressure : 0}
-                animated={!anim.reduced}
+                pressure={sync || anim.presentation ? sampled.pressure : 0}
+                animated={!anim.reduced && (!sync || clock.playing)}
               />
               <div className="insets">
                 <Glottis
                   openness={
-                    (anim.presentation ? sampled.pose : preset(s)).glottis
+                    (sync || anim.presentation ? sampled.pose : preset(s))
+                      .glottis
                   }
-                  voiced={s.voiced}
-                  animated={!anim.reduced}
+                  voiced={sync?.voiced ?? s.voiced}
+                  phase={sync ? clock.phase : undefined}
+                  animated={!anim.reduced && (!sync || clock.playing)}
                 />
                 <TongueInset
-                  lateral={s.airflow === 'lateral'}
+                  lateral={sync?.lateral ?? s.airflow === 'lateral'}
                   airstream={s.airstream}
                 />
               </div>
@@ -142,10 +178,14 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
           );
         })}
       </div>
+      <RecordingPanel clock={clock} />
       <div className="compare-play">
         <button
           className="play-button"
-          onClick={anim.play}
+          onClick={() => {
+            onStop();
+            anim.play();
+          }}
           aria-label="同步播放对比动画"
         >
           {anim.playing ? <Pause size={16} /> : <Play size={16} />}
@@ -153,7 +193,10 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
         <Range
           label="同步发音阶段"
           value={anim.progress}
-          onChange={anim.scrub}
+          onChange={(n) => {
+            onStop();
+            anim.scrub(n);
+          }}
         />
         <button className="text-button" onClick={() => pair(b, a)}>
           <ArrowRightLeft size={14} />
@@ -208,12 +251,56 @@ export function Compare({ onAudio }: { onAudio: (symbol: string) => void }) {
             </div>
           ))}
         </div>
-        <p className="comparison-explanation">
-          {a === 's' && b === 'ʃ'
-            ? '舌叶向后移动，前腔变长。[ʃ] 可伴随一定唇形变化，但圆唇程度依语言和说话人而异。'
-            : '观察高亮参数的变化。相同部位不意味着相同声音；接触时序、声带与通道共同参与发音。'}
-        </p>
+        <p className="comparison-explanation">{contrastNote(a, b)}</p>
       </div>
     </section>
   );
+  return (
+    <>
+      {panel}
+      <IPAChart
+        selected={target === 0 ? a : b}
+        onSelect={(symbol) => {
+          pair(target === 0 ? symbol : a, target === 1 ? symbol : b);
+          setListening(target);
+          onAudio(symbol);
+        }}
+        toolbar={
+          <div
+            className="atlas-tools"
+            role="group"
+            aria-label="从音标表替换对比音"
+          >
+            <span>替换</span>
+            {([0, 1] as const).map((side) => (
+              <button
+                type="button"
+                key={side}
+                aria-pressed={target === side}
+                onClick={() => setTarget(side)}
+              >
+                {side === 0 ? 'A' : 'B'} [{side === 0 ? a : b}]
+              </button>
+            ))}
+            <a href="#compare-sounds">查看对比 ↑</a>
+          </div>
+        }
+      />
+    </>
+  );
+}
+
+function contrastNote(a: string, b: string) {
+  if (a === b) return '两侧选中了同一个音。可在下方音标表替换其中一侧。';
+  const has = (x: string, y: string) =>
+    (a === x && b === y) || (a === y && b === x);
+  if (has('s', 'ʃ'))
+    return '从 [s] 到 [ʃ]，主要狭窄区后移，前腔变长。[ʃ] 的圆唇程度依语言和说话人而异。';
+  if (has('ʃ', 'ɕ'))
+    return '叠加轮廓，观察硬腭前部下方的舌面。这个示意中，[ɕ] 的舌面前部比 [ʃ] 抬得更高，狭窄区向后延伸。';
+  if (has('ɕ', 'ç'))
+    return '看舌叶和舌面前部。[ɕ] 的狭窄区靠近齿龈后方，[ç] 的主要狭窄区在硬腭。再听两者的摩擦噪声。';
+  if (has('ʂ', 'ɕ'))
+    return '留意舌尖和舌叶的相对高度。这里的 [ʂ] 采用舌尖上抬的示意，[ɕ] 则抬高舌叶和舌面前部。';
+  return '观察高亮参数的变化。相同部位不意味着相同声音，接触时序、声带与通道共同参与发音。';
 }

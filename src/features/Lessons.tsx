@@ -1,3 +1,4 @@
+import { RecordingPanel } from '../components/RecordingPanel';
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -35,6 +36,7 @@ export function Lessons() {
   const [f, setF] = useState<Features>(soundBySymbol('t'));
   const anim = useArticulation(soundBySymbol('t'));
   const audio = useAudio();
+  const sync = audio.clock.gesture;
   const actionsRef = useRef<HTMLDivElement>(null);
   const [wrapActions, setWrapActions] = useState(false);
 
@@ -45,7 +47,8 @@ export function Lessons() {
       const isNarrow = el.clientWidth < 540;
       const hasOverflow = Array.from(el.children).some(
         (child) =>
-          (child as HTMLElement).scrollWidth > (child as HTMLElement).clientWidth,
+          (child as HTMLElement).scrollWidth >
+          (child as HTMLElement).clientWidth,
       );
       setWrapActions(isNarrow || hasOverflow);
     };
@@ -63,6 +66,7 @@ export function Lessons() {
       (match.status === 'canonical' || match.status === 'closest'));
   function edit(p: Pose) {
     setEdited(true);
+    audio.stop();
     anim.edit(p);
   }
   function change(i: number) {
@@ -159,6 +163,7 @@ export function Lessons() {
               className="text-button"
               onClick={() => {
                 const target = soundBySymbol(lesson.target!);
+                audio.stop();
                 setF(target);
                 anim.select(target, true);
                 setEdited(false);
@@ -174,6 +179,7 @@ export function Lessons() {
               className="text-button"
               onClick={() => {
                 const target = soundBySymbol(lesson.target!);
+                audio.stop();
                 setF(target);
                 anim.select(target);
                 setEdited(true);
@@ -191,7 +197,10 @@ export function Lessons() {
               <strong>拖动滑块，连续改变调音构形</strong>
             </div>
             <div className="continuum-context" aria-label="构形说明和语言例子">
-              <div className="continuum-examples" aria-label="四种擦音的语言例子">
+              <div
+                className="continuum-examples"
+                aria-label="四种擦音的语言例子"
+              >
                 {fricativeContinuum.map((step) => (
                   <p key={step.symbol}>
                     <b>[{step.symbol}]</b> {step.example}
@@ -277,8 +286,10 @@ export function Lessons() {
               <div className="vocal-panel">
                 <VocalTract
                   airstream={f.airstream}
-                  pose={anim.pose}
-                  place={match.place}
+                  pose={sync?.pose ?? anim.pose}
+                  place={sync?.place ?? match.place}
+                  pressure={sync?.pressure ?? 0}
+                  lateral={sync?.lateral}
                   display={{
                     labels: true,
                     zones: true,
@@ -287,13 +298,14 @@ export function Lessons() {
                   }}
                   onEdit={edit}
                   flow={
-                    anim.playing
+                    sync?.flow ??
+                    (anim.playing
                       ? anim.frame.flow
                       : f.manner === 'plosive'
                         ? 'off'
-                        : 'smooth'
+                        : 'smooth')
                   }
-                  animated={!anim.reduced}
+                  animated={!anim.reduced && (!sync || audio.clock.playing)}
                   onAnatomyClick={(name) => {
                     if (!name.includes('软腭')) return;
                     const lowered = anim.pose.velum <= 0.5;
@@ -316,6 +328,7 @@ export function Lessons() {
                     className="text-button"
                     onClick={() => {
                       const target = soundBySymbol(lesson.target!);
+                      audio.stop();
                       setF(target);
                       anim.select(target, true);
                       setEdited(false);
@@ -329,6 +342,7 @@ export function Lessons() {
                   <button
                     className="text-button"
                     onClick={() => {
+                      audio.stop();
                       anim.play();
                       if (lesson.start === lesson.target) setObserved(true);
                     }}
@@ -339,6 +353,7 @@ export function Lessons() {
                   <button
                     className="text-button"
                     onClick={() => {
+                      if (anim.playing) anim.edit(anim.pose);
                       void audio.play(lesson.target!);
                     }}
                   >
@@ -350,6 +365,7 @@ export function Lessons() {
                     <span>重新练习</span>
                   </button>
                 </div>
+                <RecordingPanel clock={audio.clock} />
                 <output className="lesson-audio-status" aria-live="polite">
                   {audio.status}
                 </output>

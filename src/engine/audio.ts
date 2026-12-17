@@ -1,3 +1,4 @@
+import { focusMedia, useMediaClock } from './media-clock';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import type { AudioExample, VariantMark } from '../domain/phonetics';
 import { ipaAudioSource, ipaReferenceAudio } from '../data/ipa-reference-audio';
@@ -76,6 +77,11 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
   const [manifest, setManifest] =
     useState<Record<string, AudioExample>>(initialManifest);
   const [status, setStatus] = useState('');
+  const [source, setSource] = useState<{
+    element: HTMLAudioElement;
+    path: string;
+  } | null>(null);
+  const clock = useMediaClock(source?.element ?? null, source?.path ?? '');
   const player = useRef<HTMLAudioElement | null>(null);
   const request = useRef(0);
   const release = useCallback(() => {
@@ -98,6 +104,7 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
   function stop() {
     request.current++;
     player.current?.pause();
+    setSource(null);
     setStatus('');
   }
   async function playAudio(item: AudioExample) {
@@ -134,6 +141,20 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
           candidate.onerror = () => finish(new Error('audio-error'));
           candidate.src = url;
           player.current = candidate;
+          focusMedia(candidate);
+          setSource({ element: candidate, path: item.audioUrl });
+          candidate.onpause = () => {
+            if (request.current === token && !candidate.ended)
+              setStatus('已暂停');
+          };
+          candidate.onplaying = () => {
+            if (request.current === token)
+              setStatus(
+                index
+                  ? '在线备用录音播放中 · Wikimedia Commons'
+                  : '正在播放示例发音',
+              );
+          };
           void candidate
             .play()
             .then(() => finish())
@@ -158,6 +179,7 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
           setStatus('本地录音不可用，正在尝试在线备用…');
       }
     }
+    if (request.current === token) setSource(null);
     if (request.current === token)
       setStatus(
         sources.length > 1
@@ -174,5 +196,5 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
     }
     return playAudio(item);
   }
-  return { play, playAudio, stop, status, manifest };
+  return { play, playAudio, stop, status, manifest, clock };
 }

@@ -1,5 +1,12 @@
 'use client';
-import { useRef, useState } from 'react';
+import { RecordingPanel } from '../components/RecordingPanel';
+import { VowelAcoustics } from '../components/VowelAcoustics';
+import {
+  useVowelSynth,
+  vowelTargets,
+  type Formants,
+} from '../engine/vowel-synth';
+import { useRef, useState, useMemo, useEffect } from 'react';
 import type { PointerEvent } from 'react';
 import { Play, RotateCcw, Volume2 } from 'lucide-react';
 import { useAudio } from '../engine/audio';
@@ -14,45 +21,89 @@ import { FrontMouth } from '../components/vocal-tract/FrontMouth';
 import { Range } from '../components/Controls';
 import { PhonationLab } from './PhonationLab';
 
-export function Vowels() {
+export function Vowels({ initial }: { initial?: Vowel }) {
+  const first = initial ?? vowels[0]!;
   const audio = useAudio(vowelAudio);
   const phonationPlayer = useRef<HTMLAudioElement>(null);
-  function playVowel(symbol: string) {
+  const [value, setValue] = useState<Vowel>(first);
+  const [selected, setSelected] = useState<string | null>(first.symbol);
+  const [preferSynth, setPreferSynth] = useState(false);
+  const [f0, setF0] = useState(130);
+  const [manual, setManual] = useState<Formants | null>(null);
+  const formants = useMemo(
+    () => manual ?? vowelTargets(value),
+    [value, manual],
+  );
+  const synth = useVowelSynth(f0, formants);
+  const hasRecording = !!(selected && vowelAudio[selected]);
+  const synthetic = preferSynth || !hasRecording;
+  const { pose: still, move } = useVowelMotion(() => vowelPose(first));
+  const pose = audio.clock.gesture?.pose ?? still;
+  function stop() {
+    audio.stop();
+    synth.stop();
     phonationPlayer.current?.pause();
-    void audio.play(symbol);
   }
-  const [value, setValue] = useState<Vowel>(vowels[0]!);
-  const [selected, setSelected] = useState<string | null>('i');
-  const { pose, move } = useVowelMotion(() => vowelPose(vowels[0]!));
-  function select(v: Vowel, playAudio = true) {
+  function play(v: Vowel, asSynth: boolean, f: Formants) {
+    phonationPlayer.current?.pause();
+    if (asSynth) {
+      audio.stop();
+      if (!synth.playing) synth.play(f);
+    } else {
+      synth.stop();
+      void audio.play(v.symbol);
+    }
+  }
+  function select(v: Vowel) {
     setValue(v);
     setSelected(v.symbol);
+    setManual(null);
     move(vowelPose(v));
-    if (playAudio) playVowel(v.symbol);
+    play(v, preferSynth || !vowelAudio[v.symbol], vowelTargets(v));
+  }
+  useEffect(() => {
+    if (initial)
+      play(initial, !vowelAudio[initial.symbol], vowelTargets(initial));
+  }, [initial]);
+  function tune(index: number, n: number) {
+    audio.stop();
+    phonationPlayer.current?.pause();
+    setPreferSynth(true);
+    if (!index) {
+      setF0(n);
+      return;
+    }
+    const next: Formants = [...formants];
+    next[index - 1] = n;
+    setManual(next);
+  }
+  function free(next: Vowel) {
+    const follow = audio.clock.playing;
+    audio.stop();
+    phonationPlayer.current?.pause();
+    setManual(null);
+    setSelected(null);
+    setValue(next);
+    move(vowelPose(next), true);
+    if (follow && !synth.playing) synth.play(vowelTargets(next));
   }
   function adjust(key: 'height' | 'backness' | 'rounding', n: number) {
-    audio.stop();
-    setSelected(null);
     const next = {
       ...value,
       [key]: n,
       apical: key === 'rounding' ? value.apical : undefined,
     };
-    setValue(next);
-    move(vowelPose(next), true);
+    free(next);
   }
   function chartMove(e: PointerEvent<SVGSVGElement>) {
-    audio.stop();
     const box = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - box.left) * 520) / box.width,
       y = ((e.clientY - box.top) * 400) / box.height;
     const h = Math.max(0, Math.min(1, (y - 45) / 300));
     const left = 80 + 150 * h;
     const b = Math.max(0, Math.min(1, (x - left) / (440 - left)));
-    setSelected(null);
     const next = { ...value, height: h, backness: b, apical: undefined };
-    setValue(next);
-    move(vowelPose(next), true);
+    free(next);
   }
   const marker = vowelChartPoint(value.height, value.backness);
   const approximation = describeVowel(value);
@@ -67,7 +118,10 @@ export function Vowels() {
             </h2>
             <div className="panel-actions">
               <button
-                onClick={() => move(vowelPose(value), false, rest)}
+                onClick={() => {
+                  stop();
+                  move(vowelPose(value), false, rest);
+                }}
                 title="重播口型变化"
                 aria-label="重播口型变化"
               >
@@ -101,7 +155,8 @@ export function Vowels() {
                 points: false,
                 airflow: true,
               }}
-              flow="smooth"
+              flow={audio.clock.gesture?.flow ?? 'smooth'}
+              animated={!audio.clock.gesture || audio.clock.playing}
             />
           </div>
           <div className="mouth-panel">
@@ -124,6 +179,27 @@ export function Vowels() {
             />
           </div>
         </section>
+        <VowelAcoustics
+          f={formants}
+          f0={f0}
+          rate={synth.rate}
+          selected={selected}
+          select={select}
+          tune={tune}
+          reset={() => {
+            setF0(130);
+            setManual(null);
+          }}
+          custom={!!manual}
+          playing={synth.playing}
+          toggle={() => {
+            if (synth.playing) stop();
+            else {
+              setPreferSynth(true);
+              play(value, true, formants);
+            }
+          }}
+        />
       </div>
       <div className="right-column vowel-controls">
         <section className="sound-card">
@@ -139,42 +215,6 @@ export function Vowels() {
           <p className="chart-note">
             点击符号，或拖动图内位置。成对符号左为不圆唇、右为圆唇。
           </p>
-          <div
-            className="vowel-equivalents-slot"
-            aria-hidden={!showEquivalents}
-          >
-            <div
-              className="vowel-equivalents vowel-equivalents-reserve"
-              aria-hidden="true"
-            >
-              <span>同一近似舌位也可记作</span>
-              <b>[ɑ̈]</b>
-              <b>[ɐ̞]</b>
-              <b>[ɒ̈]</b>
-              <span>
-                <b>[ᴀ]</b> 中文语言学记号
-              </span>
-              <small>
-                不同记号强调央化或降低；[ᴀ] 不属于现行 IPA 基本元音字母。
-              </small>
-            </div>
-            {showEquivalents && (
-              <div className="vowel-equivalents vowel-equivalents-content">
-                <span>同一近似舌位也可记作</span>
-                {approximation.alternatives.map((symbol) => (
-                  <b key={symbol}>[{symbol}]</b>
-                ))}
-                {approximation.traditional && (
-                  <span>
-                    <b>[{approximation.traditional}]</b> 中文语言学记号
-                  </span>
-                )}
-                <small>
-                  不同记号强调央化或降低；[ᴀ] 不属于现行 IPA 基本元音字母。
-                </small>
-              </div>
-            )}
-          </div>
           <div className="vowel-chart">
             <svg
               viewBox="0 0 520 400"
@@ -250,13 +290,7 @@ export function Vowels() {
                     left: `${(x / 520) * 100}%`,
                     top: `${(point.y / 400) * 100}%`,
                   }}
-                  onPointerDown={(e) => {
-                    if (e.button === 0) select(v, false);
-                  }}
-                  onClick={(e) => {
-                    if (e.detail === 0) select(v);
-                    else playVowel(v.symbol);
-                  }}
+                  onClick={() => select(v)}
                   title={v.zh}
                   aria-label={`${v.symbol} ${v.zh}`}
                   aria-pressed={selected === v.symbol}
@@ -266,22 +300,62 @@ export function Vowels() {
               );
             })}
           </div>
+          <div className="live-formants" aria-label="当前合成目标">
+            <span>合成 · Hz</span>
+            {formants.map((n, i) => (
+              <span key={i}>
+                F{i + 1} <b>{n}</b>
+              </span>
+            ))}
+          </div>
           <div className="vowel-audio">
-            <button
-              className="text-button"
-              disabled={!selected || !vowelAudio[selected]}
-              onClick={() => selected && playVowel(selected)}
-            >
-              <Volume2 size={16} />
-              {selected ? `播放 [${selected}]` : '自由构形'}
-            </button>
+            <div className="ac-toolbar">
+              <div className="ac-source" role="group" aria-label="元音声源">
+                {['真实录音', '合成音'].map((label, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={synthetic === !!i}
+                    disabled={!i && !hasRecording}
+                    onClick={() => {
+                      const running = audio.clock.playing || synth.playing;
+                      if (synthetic === !!i) return;
+                      setPreferSynth(!!i);
+                      if (running) play(value, !!i, formants);
+                      else stop();
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                className="ac-listen"
+                type="button"
+                onClick={() => {
+                  if (synth.playing || audio.clock.playing) stop();
+                  else play(value, synthetic, formants);
+                }}
+              >
+                <Volume2 size={15} />
+                {synth.playing || audio.clock.playing
+                  ? '停止'
+                  : synthetic
+                    ? '播放合成音'
+                    : '播放录音'}
+              </button>
+            </div>
             <output aria-live="polite">
-              {!selected
-                ? '自由构形没有对应的录音。'
-                : value.apical
-                  ? '舌尖元音暂未接入已核实录音。'
-                  : audio.status || '点击音标即可听示例发音。'}
+              {synthetic
+                ? synth.error ||
+                  (!hasRecording
+                    ? '此构形无对应实录，已使用合成音。'
+                    : synth.playing
+                      ? '正在合成 · 拖动舌位可连续试听'
+                      : '合成音可随舌位连续变化。')
+                : audio.status || '点击音标即可听示例发音。'}
             </output>
+
             {selected && vowelAudio[selected] && (
               <details>
                 <summary>录音来源与许可</summary>
@@ -326,6 +400,43 @@ export function Vowels() {
             value={value.rounding}
             onChange={(n) => adjust('rounding', n)}
           />
+          <RecordingPanel clock={audio.clock} />
+          <div
+            className="vowel-equivalents-slot"
+            aria-hidden={!showEquivalents}
+          >
+            <div
+              className="vowel-equivalents vowel-equivalents-reserve"
+              aria-hidden="true"
+            >
+              <span>同一近似舌位也可记作</span>
+              <b>[ɑ̈]</b>
+              <b>[ɐ̞]</b>
+              <b>[ɒ̈]</b>
+              <span>
+                <b>[ᴀ]</b> 中文语言学记号
+              </span>
+              <small>
+                不同记号强调央化或降低；[ᴀ] 不属于现行 IPA 基本元音字母。
+              </small>
+            </div>
+            {showEquivalents && (
+              <div className="vowel-equivalents vowel-equivalents-content">
+                <span>同一近似舌位也可记作</span>
+                {approximation.alternatives.map((symbol) => (
+                  <b key={symbol}>[{symbol}]</b>
+                ))}
+                {approximation.traditional && (
+                  <span>
+                    <b>[{approximation.traditional}]</b> 中文语言学记号
+                  </span>
+                )}
+                <small>
+                  不同记号强调央化或降低；[ᴀ] 不属于现行 IPA 基本元音字母。
+                </small>
+              </div>
+            )}
+          </div>
           <p className="chart-note">
             舌位图是语音学坐标，不是舌头在口腔中的实际位置。口唇开度与圆唇分别变化；图中形状为教学近似。
           </p>
@@ -383,7 +494,13 @@ export function Vowels() {
           </div>
         </section>
       </div>
-      <PhonationLab onPlayRecording={audio.stop} player={phonationPlayer} />
+      <PhonationLab
+        onPlayRecording={() => {
+          audio.stop();
+          synth.stop();
+        }}
+        player={phonationPlayer}
+      />
     </div>
   );
 }

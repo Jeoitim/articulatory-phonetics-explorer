@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import type { Vowel } from '../data/vowels';
+import { findConsonants, findVowels, vowelName } from '../engine/ipa-search';
 import { Search, ArrowUpRight } from 'lucide-react';
 import { places } from '../domain/phonetics';
 import { chartRows } from '../data/chart';
@@ -11,19 +13,43 @@ import {
   mannerLabels,
   mannerEnglish,
 } from '../data/labels';
-import { IPAMarks } from './IPAMarks';
+import { IPAMarks, matchingMarks } from './IPAMarks';
 import { SibilantInfo } from './SibilantInfo';
 export function IPAChart({
   selected,
-  onSelect,
+  onSelect: select,
+  onCompare,
+  toolbar,
+  onVowel,
 }: {
+  toolbar?: ReactNode;
+  onVowel?: (v: Vowel) => void;
+  onCompare?: (first: string, second: string) => void;
   selected: string;
   onSelect: (symbol: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
+  const [anchor, setAnchor] = useState<string>();
+  const matches = useMemo(() => findConsonants(consonants, query), [query]);
+  const foundVowels = useMemo(() => findVowels(query), [query]);
+  const vowelMatches = onVowel && !anchor ? foundVowels : [];
+  const single = matches.length + vowelMatches.length === 1;
+  const groups = useMemo(() => matchingMarks(query), [query]);
+  const marks = groups.flatMap((group) => group.entries);
+  function onSelect(symbol: string) {
+    if (anchor && onCompare) {
+      if (symbol === anchor) {
+        setNotice('请选择另一个辅音进行对比。');
+        return;
+      }
+      onCompare(anchor, symbol);
+    } else select(symbol);
+    setNotice('');
+    setAnchor(undefined);
+  }
   return (
-    <section className="chart-section">
+    <section className="chart-section" id="ipa-chart" tabIndex={-1}>
       <div className="section-heading">
         <div>
           <span className="eyebrow">THE SOUND ATLAS</span>
@@ -35,13 +61,80 @@ export function IPAChart({
           <Search size={15} />
           <input
             aria-label="搜索 IPA 符号或名称"
-            placeholder="搜索音标或名称…"
+            type="search"
+            placeholder="音标、名称、U+0255"
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.key !== 'Enter')
+                return;
+              if (single && matches[0]) onSelect(matches[0].symbol);
+              else if (single && vowelMatches[0]) onVowel?.(vowelMatches[0]);
+            }}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <kbd>IPA</kbd>
+          <kbd>{single ? '↵' : 'IPA'}</kbd>
         </label>
       </div>
+      {toolbar}
+      {onCompare && (
+        <div className="atlas-tools">
+          {anchor ? (
+            <>
+              <span role="status">已固定 [{anchor}]，再选一个辅音</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAnchor(undefined);
+                  setNotice('');
+                }}
+              >
+                取消
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setAnchor(selected)}>
+              与 [{selected}] 对比…
+            </button>
+          )}
+        </div>
+      )}
+      {query.trim() && (
+        <div className="atlas-results">
+          <span role="status">
+            {matches.length} 个辅音
+            {vowelMatches.length > 0 && ` · ${vowelMatches.length} 个元音`}
+          </span>
+          {vowelMatches.map((v) => (
+            <button
+              type="button"
+              key={v.symbol}
+              title={vowelName(v)}
+              onClick={() => onVowel?.(v)}
+            >
+              [{v.symbol}] {v.zh}
+            </button>
+          ))}
+          {matches.length <= 8 &&
+            matches.map((sound) => (
+              <button
+                type="button"
+                key={sound.symbol}
+                title={sound.name}
+                onClick={() => onSelect(sound.symbol)}
+              >
+                [{sound.symbol}] {sound.zh}
+              </button>
+            ))}
+          {marks.length > 0 && (
+            <a href="#ipa-marks">
+              {marks.length === 1
+                ? marks[0]![1]
+                : `附加符号与声调（${marks.length}）`}{' '}
+              ↓
+            </a>
+          )}
+        </div>
+      )}
       <h3>
         辅音（肺部气流）
         <small className="term-english">Consonants (pulmonic)</small>
@@ -87,11 +180,6 @@ export function IPAChart({
                     ) : (
                       cell.split(' ').map((symbol, j) => {
                         const s = consonants.find((s) => s.symbol === symbol);
-                        const matches =
-                          !query ||
-                          `${symbol} ${s?.name ?? ''} ${s?.zh ?? ''}`
-                            .toLowerCase()
-                            .includes(query.toLowerCase());
                         return symbol === '-' ? (
                           <span key={j} className="empty-cell" />
                         ) : symbol === '#' ? (
@@ -99,7 +187,7 @@ export function IPAChart({
                         ) : (
                           <button
                             key={j}
-                            className={`ipa-key ${selected === symbol ? 'selected' : ''} ${!s ? 'unavailable' : ''} ${!matches ? 'dimmed' : ''}`}
+                            className={`ipa-key ${selected === symbol ? 'selected' : ''} ${!s ? 'unavailable' : ''} ${s && !matches.includes(s) ? 'dimmed' : ''}`}
                             title={
                               s
                                 ? `${s.zh} · ${s.name}`
@@ -136,14 +224,7 @@ export function IPAChart({
         </p>
         <div>
           {extendedConsonants
-            .filter(
-              (s) =>
-                s.place === 'alveolo-palatal' &&
-                (!query ||
-                  `${s.symbol} ${s.name} ${s.zh}`
-                    .toLowerCase()
-                    .includes(query.toLowerCase())),
-            )
+            .filter((s) => s.place === 'alveolo-palatal' && matches.includes(s))
             .map((s) => (
               <button
                 key={s.symbol}
@@ -203,14 +284,7 @@ export function IPAChart({
                   (a, b) =>
                     symbols.indexOf(a.symbol) - symbols.indexOf(b.symbol),
                 )
-                .filter(
-                  (s) =>
-                    !query ||
-                    [s.symbol, s.name, s.zh]
-                      .join(' ')
-                      .toLowerCase()
-                      .includes(query.toLowerCase()),
-                )
+                .filter((s) => matches.includes(s))
                 .map((s) => (
                   <button
                     key={s.symbol}
@@ -273,14 +347,7 @@ export function IPAChart({
             </h3>
             <div>
               {nonPulmonicConsonants
-                .filter(
-                  (s) =>
-                    s.airstream === mechanism &&
-                    (!query ||
-                      `${s.symbol} ${s.zh} ${s.name}`
-                        .toLowerCase()
-                        .includes(query.toLowerCase())),
-                )
+                .filter((s) => s.airstream === mechanism && matches.includes(s))
                 .map((s) => (
                   <button
                     key={s.symbol}
@@ -310,7 +377,7 @@ export function IPAChart({
       <p className="chart-note">
         齿、齿龈及齿龈后部分符号在官方表中跨列表示；此处居中放置。空白不代表不可发音，塞擦音及双重调音另列扩展。
       </p>
-      <IPAMarks query={query} />
+      <IPAMarks query={query} groups={groups} />
       {notice && (
         <output className="notice">
           {notice}

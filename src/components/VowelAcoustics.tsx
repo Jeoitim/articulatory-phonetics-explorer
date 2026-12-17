@@ -1,0 +1,275 @@
+import { memo } from 'react';
+import { measured } from '../data/measured-vowels';
+import type { Formants } from '../engine/vowel-synth';
+import { responseDb } from '../engine/vowel-synth';
+import { vowels, type Vowel } from '../data/vowels';
+
+const x = (f: number) => 40 + ((3000 - f) * 360) / 2600;
+const y = (f: number) => 22 + ((f - 180) * 165) / 860;
+const hz = (n: number) => Math.round(n);
+function Space({
+  f,
+  selected,
+  select,
+}: {
+  f: Formants;
+  selected: string | null;
+  select: (v: Vowel) => void;
+}) {
+  const actual = selected ? measured[selected] : undefined;
+  return (
+    <div className="ac-space">
+      <svg
+        viewBox="0 0 420 211"
+        aria-label="F1–F2 声学元音图，向左 F2 增大，向下 F1 增大"
+      >
+        <text x="40" y="13">
+          ← F2 · Hz
+        </text>
+        <text x="399" y="13" textAnchor="end">
+          F1 ↓
+        </text>
+        {[200, 400, 600, 800, 1000].map((n) => (
+          <g key={n}>
+            <path d={`M40 ${y(n)}H400`} />
+            <text x="34" y={y(n) + 4} textAnchor="end">
+              {n}
+            </text>
+          </g>
+        ))}
+        {[3000, 2500, 2000, 1500, 1000, 500].map((n) => (
+          <g key={n}>
+            <path d={`M${x(n)} 22V187`} />
+            <text x={x(n)} y="204" textAnchor="middle">
+              {n}
+            </text>
+          </g>
+        ))}
+        {actual && (
+          <line
+            x1={x(actual[1])}
+            y1={y(actual[0])}
+            x2={x(f[1])}
+            y2={y(f[0])}
+            stroke="var(--tract-contact)"
+            strokeDasharray="3 3"
+          />
+        )}
+        {actual && (
+          <circle
+            cx={x(actual[1])}
+            cy={y(actual[0])}
+            r="11"
+            fill="none"
+            stroke="var(--primary)"
+            strokeWidth="2"
+          />
+        )}
+        <circle
+          cx={x(f[1])}
+          cy={y(f[0])}
+          r="6"
+          stroke="var(--popover)"
+          strokeWidth="2"
+          fill="var(--ac-gold)"
+        />
+      </svg>
+      {vowels.map((v) => {
+        const [a, b] = measured[v.symbol]!;
+        return (
+          <button
+            key={v.symbol}
+            data-ipa={v.symbol}
+            type="button"
+            onClick={() => select(v)}
+            title={`[${v.symbol}] · F1 ${a} · F2 ${b} Hz`}
+            aria-label={`实录 [${v.symbol}] F1 ${a} F2 ${b}`}
+            aria-pressed={selected === v.symbol}
+            style={{
+              left: (x(b) / 420) * 100 + '%',
+              top: (y(a) / 211) * 100 + '%',
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+const Response = memo(function Response({
+  f,
+  f0,
+  rate,
+}: {
+  f: Formants;
+  f0: number;
+  rate: number;
+}) {
+  const values = Array.from({ length: 501 }, (_, i) =>
+    responseDb(i * 10, f, rate),
+  );
+  const max = Math.max(...values);
+  const h = (db: number, peak: number) =>
+    24 + Math.max(0, Math.min(145, ((peak - db) * 145) / 65));
+  const harmonics = Array.from(
+    { length: Math.floor(5000 / f0) },
+    (_, i) => responseDb((i + 1) * f0, f, rate) - 20 * Math.log10(i + 1),
+  );
+  const top = Math.max(...harmonics);
+  return (
+    <svg
+      className="ac-response"
+      viewBox="0 0 420 198"
+      aria-label="合成滤波器频响和锯齿波滤波后的各次谐波，各自峰值归一化"
+    >
+      {[0, 1, 2, 3, 4, 5].map((n) => (
+        <g key={n}>
+          <path d={`M${38 + n * 72} 24V169`} />
+          <text x={38 + n * 72} y={188} textAnchor="middle">
+            {n === 5 ? '5k Hz' : n === 0 ? '0' : n + 'k'}
+          </text>
+        </g>
+      ))}
+      {[0, -20, -40, -60].map((n) => (
+        <g key={n}>
+          <path d={`M38 ${h(n, 0)}H398`} />
+          <text x="30" y={h(n, 0) + 4} textAnchor="end">
+            {n}
+          </text>
+        </g>
+      ))}
+      {harmonics.map((db, i) => (
+        <line
+          key={i}
+          x1={38 + (i + 1) * f0 * 0.072}
+          x2={38 + (i + 1) * f0 * 0.072}
+          y1={h(db, top)}
+          y2={169}
+          stroke="var(--ac-blue)"
+          strokeWidth="2.2"
+        />
+      ))}
+      <polyline
+        points={values
+          .map((db, i) => 38 + i * 0.72 + ',' + h(db, max))
+          .join(' ')}
+        fill="none"
+        stroke="var(--ac-gold)"
+        strokeWidth="2"
+      />
+      {f.map((n, i) => (
+        <text
+          key={i}
+          x={38 + n * 0.072}
+          y={i > 0 && n - f[i - 1]! < 310 ? 31 : 14}
+          textAnchor="middle"
+        >
+          F{i + 1}
+        </text>
+      ))}
+    </svg>
+  );
+});
+
+export const VowelAcoustics = memo(function VowelAcoustics({
+  f,
+  f0,
+  rate,
+  selected,
+  select,
+  tune,
+  reset,
+  custom,
+  playing,
+  toggle,
+}: {
+  f: Formants;
+  f0: number;
+  rate: number;
+  selected: string | null;
+  select: (v: Vowel) => void;
+  tune: (i: number, n: number) => void;
+  reset: () => void;
+  custom: boolean;
+  playing: boolean;
+  toggle: () => void;
+}) {
+  const actual = selected ? measured[selected] : undefined;
+  return (
+    <section className="acoustics sound-card">
+      <div className="ac-title">
+        <h3>声学元音图</h3>
+        <span className="ac-key">
+          实录估计 <b>合成目标</b>
+        </span>
+      </div>
+      <Space f={f} selected={selected} select={select} />
+      <div className="ac-readout">
+        <span>Hz</span>
+        <span>F1</span>
+        <span>F2</span>
+        <span>F3</span>
+        <strong>实录</strong>
+        {[0, 1, 2].map((i) => (
+          <span key={i}>{actual?.[i] ?? '—'}</span>
+        ))}
+        <strong>{custom ? '手调' : '合成'}</strong>
+        {f.map((n, i) => (
+          <b key={i}>{hz(n)}</b>
+        ))}
+      </div>
+      <p className="ac-caption">
+        点击绿色点选听对应元音 · 录音中段 Burg 估计，未做说话人归一化
+      </p>
+      <div className="ac-title">
+        <h3>合成频响</h3>
+        <span className="ac-key">
+          谐波 <b>滤波器</b>
+        </span>
+      </div>
+      <Response f={f} f0={f0} rate={rate} />
+      <p className="ac-caption">相对 dB · 两者分别归一化 · 锯齿波声源</p>
+      <div className="ac-sliders">
+        {[f0, ...f].map((n, i) => (
+          <label key={i}>
+            <span>F{i}</span>
+            <input
+              type="range"
+              aria-label={i === 0 ? '基频 F0' : '共振峰 F' + i}
+              min={
+                [
+                  75,
+                  200,
+                  Math.max(600, f[0] + 100),
+                  Math.max(1800, f[1] + 100),
+                ][i]
+              }
+              max={
+                [
+                  400,
+                  Math.min(1000, f[1] - 100),
+                  Math.min(3000, f[2] - 100),
+                  4000,
+                ][i]
+              }
+              step={i === 0 ? 5 : 1}
+              value={n}
+              onChange={(e) => tune(i, Number(e.target.value))}
+            />
+            <output>{hz(n)} Hz</output>
+          </label>
+        ))}
+      </div>
+      <div className="ac-title">
+        <small>
+          {custom ? '手调中 · 移动舌位后恢复联动' : '共振峰随舌位与圆唇联动'}
+        </small>
+        <button className="text-button" type="button" onClick={reset}>
+          复位
+        </button>
+        <button className="ac-listen" type="button" onClick={toggle}>
+          {playing ? '停止合成' : '试听合成'}
+        </button>
+      </div>
+    </section>
+  );
+});

@@ -7,16 +7,19 @@ export function Glottis({
   animated,
   openness = 1,
   phonation = 'modal',
+  phase,
 }: {
   voiced: boolean;
   openness?: number;
   phonation?: Phonation;
+  phase?: number;
   animated: boolean;
 }) {
   return (
     <div className="inset">
       <VocalFolds
         mode={phonation}
+        phase={phase}
         tension={phonation === 'creaky' ? 0.2 : 0.5}
         animated={animated}
         open={!voiced}

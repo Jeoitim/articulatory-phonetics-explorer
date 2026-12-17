@@ -1,5 +1,6 @@
+import { ipaQuery } from '../engine/ipa-search';
 import { ipaMarkGroups } from '../data/ipa-marks';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import {
   chineseIPAReference,
@@ -8,11 +9,39 @@ import {
 } from '../data/ipa-mark-details';
 import { IPAReferenceDetails } from './IPAReferenceDetails';
 
-export function IPAMarks({ query }: { query: string }) {
+export function matchingMarks(query: string) {
+  if (!query.trim()) return ipaMarkGroups;
+  const needle = ipaQuery(query).normalize('NFD').toLowerCase();
+  const byCode = /^u\+/i.test(query.trim());
+  return ipaMarkGroups
+    .map((group) => ({
+      title: group.title,
+      entries: group.entries.filter((entry) => {
+        if (byCode)
+          return entry[0].replaceAll('◌', '').split(' / ').includes(needle);
+        return `${group.title} ${entry.join(' ')} ${markEnglish[entry[1]]} ${markGroupEnglish[group.title]}`
+          .normalize('NFD')
+          .toLowerCase()
+          .includes(needle);
+      }),
+    }))
+    .filter((group) => group.entries.length > 0);
+}
+
+export const IPAMarks = memo(function IPAMarks({
+  query,
+  groups = matchingMarks(query),
+}: {
+  query: string;
+  groups?: ReturnType<typeof matchingMarks>;
+}) {
   const [active, setActive] = useState<string | null>(null);
-  const needle = query.trim().normalize('NFD').toLowerCase();
   return (
-    <section className="ipa-reference" aria-label="IPA 附加符号、超音段和声调">
+    <section
+      className="ipa-reference"
+      id="ipa-marks"
+      aria-label="IPA 附加符号、超音段和声调"
+    >
       <h3>
         附加符号、超音段与声调
         <small className="term-english">
@@ -29,15 +58,8 @@ export function IPAMarks({ query }: { query: string }) {
         [ŋ̊]。这些记号描述音质、时长或韵律，不各自对应一个独立辅音。
       </p>
       <div className="ipa-reference-grid">
-        {ipaMarkGroups.map((group) => {
-          const entries = group.entries.filter(
-            (entry) =>
-              !needle ||
-              `${group.title} ${entry.join(' ')} ${markEnglish[entry[1]]} ${markGroupEnglish[group.title]}`
-                .normalize('NFD')
-                .toLowerCase()
-                .includes(needle),
-          );
+        {groups.map((group) => {
+          const { entries } = group;
           return (
             entries.length > 0 && (
               <section key={group.title}>
@@ -125,4 +147,4 @@ export function IPAMarks({ query }: { query: string }) {
       </p>
     </section>
   );
-}
+});

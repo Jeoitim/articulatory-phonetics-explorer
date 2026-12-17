@@ -1,4 +1,5 @@
 'use client';
+import { RecordingPanel } from '../components/RecordingPanel';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
@@ -29,12 +30,14 @@ import { SoundCard } from '../components/SoundCard';
 import { Controls, Range, Toggle } from '../components/Controls';
 import { Compare } from '../features/Compare';
 import { Lessons } from '../features/Lessons';
+import type { Vowel } from '../data/vowels';
 import { Vowels } from '../features/Vowels';
 import { useExplorerTool } from '../engine/webmcp';
 import { useAudio, variantAudioFor } from '../engine/audio';
 const initial = soundBySymbol('ʃ');
 export default function Explorer() {
   const [mode, setMode] = useState<Mode>('explore');
+  const [comparison, setComparison] = useState<[string, string]>(['s', 'ʃ']);
   const [selected, setSelected] = useState(initial);
   const [features, setFeatures] = useState<Features>(initial);
   const [variantHint, setVariantHint] = useState<VariantHint>();
@@ -44,9 +47,12 @@ export default function Explorer() {
     points: true,
     airflow: true,
   });
+  const [vowel, setVowel] = useState<Vowel>();
   const [settings, setSettings] = useState(false);
   const animation = useArticulation(initial);
   const audio = useAudio();
+  const sync = audio.clock.gesture;
+  const livePose = sync?.pose ?? animation.pose;
   const match = useMemo(
     () => infer(animation.pose, features, variantHint),
     [animation.pose, features, variantHint],
@@ -61,6 +67,7 @@ export default function Explorer() {
     ? variantAudio
     : audio.manifest[active.symbol];
   function playCardAudio() {
+    if (animation.playing) animation.edit(animation.pose);
     if (markedVariant) {
       if (variantAudio) void audio.playAudio(variantAudio);
       return;
@@ -128,8 +135,32 @@ export default function Explorer() {
     const s = soundBySymbol(symbol);
     setSelected(s);
     setFeatures(s);
-    animation.select(s, true);
+    animation.select(s, false);
+    requestAnimationFrame(() => {
+      const stage = document.querySelector('.sagittal-stage');
+      if (stage && stage.getBoundingClientRect().bottom < 100)
+        stage.scrollIntoView({ block: 'center' });
+    });
     void audio.play(symbol);
+  }
+  function openVowel(v: Vowel) {
+    audio.stop();
+    animation.edit(animation.pose);
+    setVariantHint(undefined);
+    setVowel(v);
+    setMode('vowels');
+    requestAnimationFrame(() =>
+      document.querySelector('.vowel-lab')?.scrollIntoView({ block: 'start' }),
+    );
+  }
+  function startComparison(a: string, b: string) {
+    animation.edit(animation.pose);
+    setComparison([a, b]);
+    setMode('compare');
+    void audio.play(b);
+    requestAnimationFrame(() =>
+      document.getElementById('compare-sounds')?.focus(),
+    );
   }
   useExplorerTool((symbol) => {
     const s = soundBySymbol(symbol);
@@ -187,6 +218,7 @@ export default function Explorer() {
         <Tabs
           value={mode}
           onValueChange={(v) => {
+            setVowel(undefined);
             setMode(v as Mode);
             setVariantHint(undefined);
             const nextPose = structuredClone(animation.pose);
@@ -220,9 +252,16 @@ export default function Explorer() {
           </TabsList>
         </Tabs>
         {mode === 'vowels' ? (
-          <Vowels />
+          <Vowels initial={vowel} />
         ) : mode === 'compare' ? (
-          <Compare onAudio={audio.play} />
+          <Compare
+            sounds={comparison}
+            onChange={setComparison}
+            onAudio={audio.play}
+            onStop={audio.stop}
+            audioStatus={audio.status}
+            clock={audio.clock}
+          />
         ) : mode === 'lessons' ? (
           <Lessons />
         ) : (
@@ -275,13 +314,21 @@ export default function Explorer() {
                   </span>
                   <span className="orientation">前 ← → 后</span>
                   <VocalTract
-                    airstream={features.airstream}
-                    pose={animation.pose}
-                    place={mode === 'build' ? match.place : selected.place}
+                    airstream={
+                      sync && sync.token !== active.symbol
+                        ? 'pulmonic-egressive'
+                        : features.airstream
+                    }
+                    pose={livePose}
+                    place={
+                      sync?.place ??
+                      (mode === 'build' ? match.place : selected.place)
+                    }
                     display={display}
                     onEdit={edit}
                     flow={
-                      animation.presentation
+                      sync?.flow ??
+                      (animation.presentation
                         ? animation.frame.flow
                         : features.manner === 'nasal'
                           ? 'nasal'
@@ -289,13 +336,16 @@ export default function Explorer() {
                             ? 'turbulent'
                             : features.manner === 'plosive'
                               ? 'off'
-                              : 'smooth'
+                              : 'smooth')
                     }
                     pressure={
-                      animation.presentation ? animation.frame.pressure : 0
+                      sync?.pressure ??
+                      (animation.presentation ? animation.frame.pressure : 0)
                     }
-                    lateral={features.airflow === 'lateral'}
-                    animated={!animation.reduced}
+                    lateral={sync?.lateral ?? features.airflow === 'lateral'}
+                    animated={
+                      !animation.reduced && (!sync || audio.clock.playing)
+                    }
                     onAnatomyClick={handleAnatomyClick}
                   />
                   <div className="diagram-hint">
@@ -306,23 +356,29 @@ export default function Explorer() {
                 </div>
                 <div className="insets">
                   <Glottis
-                    openness={animation.pose.glottis}
-                    voiced={features.voiced}
-                    animated={!animation.reduced}
+                    openness={livePose.glottis}
+                    voiced={sync?.voiced ?? features.voiced}
+                    phonation={sync?.phonation}
+                    phase={sync ? audio.clock.phase : undefined}
+                    animated={
+                      !animation.reduced && (!sync || audio.clock.playing)
+                    }
                   />
                   <TongueInset
-                    lateral={features.airflow === 'lateral'}
+                    lateral={sync?.lateral ?? features.airflow === 'lateral'}
                     airstream={features.airstream}
                   />
                 </div>
+                <RecordingPanel clock={audio.clock} />
                 <div className="playback">
                   <button
                     className="play-button"
-                    onClick={() =>
-                      mode === 'build'
+                    onClick={() => {
+                      audio.stop();
+                      return mode === 'build'
                         ? select(active.symbol)
-                        : animation.play()
-                    }
+                        : animation.play();
+                    }}
                     aria-label={animation.playing ? '暂停动画' : '播放发音动画'}
                   >
                     {animation.playing ? (
@@ -334,7 +390,9 @@ export default function Explorer() {
                   <div className="timeline">
                     <div>
                       <strong>
-                        {animation.playing ? animation.frame.phase : '发音过程'}
+                        {animation.playing
+                          ? animation.frame.phase
+                          : '独立慢动作'}
                       </strong>
                       <span>
                         {animation.reduced
@@ -345,7 +403,10 @@ export default function Explorer() {
                     <Range
                       label="发音时间轴"
                       value={animation.progress}
-                      onChange={animation.scrub}
+                      onChange={(n) => {
+                        audio.stop();
+                        animation.scrub(n);
+                      }}
                     />
                   </div>
                   <button
@@ -366,13 +427,14 @@ export default function Explorer() {
                   <button
                     className="icon-button"
                     aria-label="下一发音阶段"
-                    onClick={() =>
+                    onClick={() => {
+                      audio.stop();
                       animation.scrub(
                         animation.progress >= 0.99
                           ? 0
                           : Math.min(1, animation.progress + 0.2),
-                      )
-                    }
+                      );
+                    }}
                   >
                     <StepForward size={16} />
                   </button>
@@ -410,8 +472,10 @@ export default function Explorer() {
             </div>
           </div>
         )}
-        {mode !== 'vowels' && (
+        {mode !== 'vowels' && mode !== 'compare' && (
           <IPAChart
+            key={mode}
+            onVowel={openVowel}
             selected={
               mode === 'build' &&
               (match.status === 'none' || match.status === 'unsupported')
@@ -419,6 +483,7 @@ export default function Explorer() {
                 : active.symbol
             }
             onSelect={select}
+            onCompare={mode === 'explore' ? startComparison : undefined}
           />
         )}
         <footer className="site-footer">

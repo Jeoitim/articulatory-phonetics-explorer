@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Pause, Play, Volume2, LoaderCircle } from 'lucide-react';
 import { VocalFolds } from '../components/vocal-tract/VocalFolds';
+import { RecordingPanel } from '../components/RecordingPanel';
+import { focusMedia, useMediaClock } from '../engine/media-clock';
 import { Range } from '../components/Controls';
 import {
   phonationLabels,
@@ -80,6 +82,7 @@ export function PhonationLab({
   const [playback, setPlayback] = useState<
     'idle' | 'loading' | 'playing' | 'paused' | 'ended'
   >('idle');
+  const clock = useMediaClock(player.current, activeRecording ?? '');
   const availableRecordings =
     mode === 'modal'
       ? [
@@ -125,6 +128,7 @@ export function PhonationLab({
     setPlayback('loading');
     setError('');
     audio.setAttribute('src', resolveAudioUrl(url));
+    focusMedia(audio);
     audio.load();
     try {
       await audio.play();
@@ -179,11 +183,22 @@ export function PhonationLab({
         </div>
         <button
           className="text-button"
-          onClick={() => setPaused(!paused)}
-          aria-label={paused ? '继续声带动画' : '暂停声带动画'}
+          onClick={() => {
+            if (activeRecording) clock.toggle();
+            else setPaused(!paused);
+          }}
+          aria-label={
+            (activeRecording ? !clock.playing : paused)
+              ? '继续声带动画'
+              : '暂停声带动画'
+          }
         >
-          {paused ? <Play size={17} /> : <Pause size={17} />}
-          {paused ? '继续' : '暂停'}
+          {(activeRecording ? !clock.playing : paused) ? (
+            <Play size={17} />
+          ) : (
+            <Pause size={17} />
+          )}
+          {(activeRecording ? !clock.playing : paused) ? '继续' : '暂停'}
         </button>
       </div>
       <div className="phonation-workspace">
@@ -198,7 +213,9 @@ export function PhonationLab({
             <VocalFolds
               controls={controls}
               description={label}
-              animated={!paused}
+              animated={!paused && !activeRecording}
+              phase={activeRecording ? clock.phase : undefined}
+              open={!!activeRecording && !clock.gesture?.voiced}
               detailed
             />
             <p>
@@ -242,6 +259,7 @@ export function PhonationLab({
               preload="none"
               aria-label="发声态示例录音"
               onPlay={onPlayRecording}
+              onPlaying={() => setPlayback('playing')}
               onPause={() =>
                 setPlayback((p) => (p === 'playing' ? 'paused' : p))
               }
@@ -307,6 +325,7 @@ export function PhonationLab({
                 可切换到常态浊声、气声或嘎裂声，听已有的 [a] 参照。
               </p>
             )}
+            <RecordingPanel clock={clock} />
             <details>
               <summary>来源、署名与更多语言示例</summary>
               <p>
@@ -434,7 +453,7 @@ export function PhonationLab({
             常见基本态与复合态。中文译名并非完全统一；这里用“弛声（松声）”，并把无周期振动的耳语声与耳语浊声分开。
           </p>
           <p className="chart-note">
-            绘图省略声带上方遮挡结构，动画大幅慢放；参数为归一化的显示控制，不模拟肌肉、真实压力阈值、黏膜波或音高。与录音不逐帧同步，也不合成当前参数的声音。
+            绘图省略声带上方遮挡结构，动画大幅慢放；参数为归一化的显示控制，不模拟肌肉、真实压力阈值、黏膜波或音高。录音播放时按播放位置驱动慢速示意周期，未测量声带运动。此处参数不参与元音合成。
           </p>
           <p>
             “紧声／僵声”与“挤喉发声”的用法有重叠，此处分别展示较轻与较强内收；不是宣称二者具有跨语言通用边界。气声和耳语浊声也有不同的命名传统。

@@ -2204,3 +2204,434 @@ output.notice {
     animation: none;
   }
 }
+
+/* Keep the current selection visible while scrolling the consonant chart. */
+.atlas-tools,
+.atlas-results,
+.compare-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--foreground);
+  font-size: 13px;
+}
+.atlas-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-block: 6px;
+  background: var(--background);
+}
+.atlas-tools button,
+.atlas-results button {
+  min-height: 38px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--popover);
+  color: var(--primary);
+}
+.atlas-tools button:hover,
+.atlas-results button:hover {
+  border-color: var(--primary);
+}
+.atlas-tools button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.atlas-tools a,
+.atlas-results a,
+.compare-feedback a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.atlas-tools a {
+  margin-inline-start: auto;
+}
+#ipa-marks,
+.chart-section button {
+  scroll-margin-top: 72px;
+}
+.chart-section .search input {
+  color: var(--foreground);
+  font-size: 13px;
+}
+.chart-section .search:focus-within {
+  outline: 2px solid var(--ring);
+}
+
+/* Recording and source–filter controls share the lab's existing palette. */
+.recording-panel {
+  min-width: 0;
+  margin: 12px 0;
+  color: var(--foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.vocal-panel > .recording-panel {
+  margin-inline: 18px;
+}
+.recording-bar,
+.ac-toolbar,
+.ac-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.recording-bar {
+  margin-bottom: 7px;
+}
+.recording-bar strong {
+  margin-right: auto;
+  font-weight: 500;
+}
+.recording-bar button,
+.recording-bar select,
+.ac-listen,
+.ac-source button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--muted);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.recording-bar button,
+.ac-listen {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  min-height: 34px;
+}
+.recording-panel small,
+.acoustics small,
+.ac-caption {
+  font-size: 12px;
+  color: light-dark(#626e5e, var(--night-copy));
+  line-height: 1.6;
+}
+.recording-scope {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-bottom: 5px;
+  background: #162b2e;
+  border-radius: 8px;
+  color: #fafcf6;
+}
+.recording-scope canvas {
+  display: block;
+  width: 100%;
+  height: clamp(113px, 15vw, 167px);
+}
+.recording-scope small {
+  position: absolute;
+  left: 12px;
+  top: 30%;
+  color: white;
+}
+.recording-scope input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: crosshair;
+  margin: 0;
+  touch-action: pan-y;
+}
+.recording-scope:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.recording-scope i {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ffe2a5;
+  box-shadow: 0 0 3px #162b2e;
+}
+.scope-scale {
+  position: absolute;
+  top: 22%;
+  bottom: 23px;
+  left: 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #fff;
+  text-shadow: 0 1px 3px #122;
+}
+.scope-cues {
+  height: 24px;
+  position: relative;
+}
+.scope-cues span {
+  position: absolute;
+  line-height: 23px;
+  height: 24px;
+  text-align: center;
+  border-left: 1px solid #587676;
+  background: #254446;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.ac-source {
+  background: var(--muted);
+  padding: 3px;
+  border-radius: 9px;
+  display: flex;
+}
+.ac-source button[aria-pressed='true'] {
+  background: var(--popover);
+  color: var(--primary);
+  box-shadow: 0px 1px 4px #112b1722;
+}
+.ac-toolbar,
+.ac-title {
+  font-size: 13px;
+}
+.acoustics.sound-card {
+  --ac-blue: light-dark(#498b9c, #8bc8df);
+  --ac-gold: light-dark(#b46a1f, #f3b45d);
+  min-width: 0;
+  padding: 20px 24px;
+}
+.ac-title h3 {
+  font-weight: 550;
+  font-size: 16px;
+  margin: 0;
+  color: var(--foreground);
+}
+.ac-key,
+.ac-key b {
+  font-size: 12px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-weight: 400;
+}
+.ac-key::before,
+.ac-key b::before {
+  content: '';
+  background: var(--primary);
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+}
+.ac-key b::before {
+  background: var(--ac-gold);
+  margin-left: 6px;
+}
+.ac-caption + .ac-title .ac-key::before {
+  background: var(--ac-blue);
+}
+.ac-space {
+  position: relative;
+  margin: 12px 0;
+}
+.acoustics svg {
+  display: block;
+  width: 100%;
+}
+.acoustics svg text {
+  fill: var(--foreground);
+  font: 12px sans-serif;
+}
+.acoustics svg path {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.ac-space button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.ac-space button::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--primary);
+  border-radius: 50%;
+  opacity: 0.72;
+}
+.ac-space button:hover::after,
+.ac-space button:focus-visible::after,
+.ac-space button[aria-pressed='true']::after {
+  opacity: 1;
+  width: 11px;
+  height: 11px;
+}
+.ac-space button:hover,
+.ac-space button:focus-visible {
+  z-index: 1;
+}
+.ac-space button:hover::before,
+.ac-space button:focus-visible::before {
+  content: attr(data-ipa);
+  position: absolute;
+  bottom: 17px;
+  font-size: 17px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.ac-readout {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 1fr);
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ac-readout > :nth-child(4n + 1) {
+  text-align: left;
+}
+.ac-readout b {
+  color: var(--ac-gold);
+  font-weight: 600;
+}
+.ac-caption {
+  margin: 7px 0 16px;
+}
+.ac-response {
+  margin-top: 14px;
+}
+.ac-sliders {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.ac-sliders label {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 66px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--foreground);
+}
+.ac-sliders output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ac-sliders input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.live-formants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  justify-content: space-between;
+  padding: 8px 10px;
+  margin: 7px 0 12px;
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+.live-formants b {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.vowel-lab .vowel-anatomy-column,
+.vowel-lab .vowel-controls {
+  min-width: 0;
+  align-content: start;
+  align-self: start;
+}
+.vowel-lab .vowel-equivalents-slot {
+  min-height: 0;
+}
+.vowel-lab .vowel-equivalents-slot[aria-hidden='true'] {
+  display: none;
+}
+.vowel-lab .vowel-anatomy-column .diagram-stage .tract-wrap {
+  min-height: 390px;
+  height: clamp(390px, 34vw, 490px);
+}
+.vowel-lab .vowel-anatomy-column .mouth-panel {
+  min-height: 125px;
+  padding: 12px 22px;
+}
+.vowel-lab .vowel-anatomy-column .mouth-panel .front-mouth {
+  max-height: 132px;
+}
+@media (max-width: 900px) {
+  .vowel-lab.lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .vowel-lab .vowel-controls,
+  .vowel-lab .vowel-anatomy-column {
+    display: contents;
+  }
+  .vowel-lab .vowel-anatomy-column > .vocal-panel {
+    grid-area: 1/1;
+  }
+  .vowel-lab .vowel-controls > .sound-card:first-child {
+    grid-area: 2/1;
+  }
+  .vowel-lab .acoustics {
+    grid-area: 3/1;
+  }
+  .vowel-lab .apical-card {
+    grid-area: 4/1;
+  }
+  .vowel-lab .vowel-anatomy-column .diagram-stage .tract-wrap {
+    min-height: 270px;
+    height: clamp(270px, 78vw, 410px);
+  }
+  .vowel-lab .vowel-anatomy-column .mouth-panel {
+    min-height: 100px;
+    padding: 10px 14px;
+  }
+  .vowel-lab .vowel-anatomy-column .mouth-panel .front-mouth {
+    max-height: 100px;
+  }
+  .acoustics.sound-card {
+    padding: 16px;
+  }
+}
+@media (max-width: 420px) {
+  .ac-toolbar,
+  .ac-title,
+  .recording-bar {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .ac-source button,
+  .ac-listen {
+    padding: 7px;
+  }
+  .recording-bar strong {
+    order: -1;
+    flex: 1 0 100%;
+  }
+}

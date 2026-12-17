@@ -15,21 +15,30 @@ import { FrontMouth } from './vocal-tract/FrontMouth';
 import { VocalFolds } from './vocal-tract/VocalFolds';
 import { articulationContact } from '../engine/contact';
 import { markEnglish } from '../data/ipa-mark-details';
+import { RecordingPanel } from './RecordingPanel';
+import {
+  useMediaClock,
+  focusMedia,
+  type MediaClock,
+} from '../engine/media-clock';
+import { rest } from '../engine/geometry';
 import { resolveAudioUrl } from '../engine/audio';
 
 function DetailAnimation({
   model,
+  clock,
   animate,
   paused,
 }: {
   model: ReferencePreviewModel;
+  clock: MediaClock;
   animate: boolean;
   paused: boolean;
 }) {
   const [progress, setProgress] = useState(animate ? 0 : 0.5);
   const elapsed = useRef(0);
   useEffect(() => {
-    if (!animate || paused) return;
+    if (!animate || paused || clock.path) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     let last = performance.now();
@@ -42,11 +51,14 @@ function DetailAnimation({
     }
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [animate, paused]);
-  const frame = referenceFrame(model, progress);
+  }, [animate, paused, clock.path]);
+  const live = clock.gesture;
+  const frame = live ?? referenceFrame(model, clock.path ? 0.5 : progress);
+  const place = live?.place ?? model.place;
+  const phase = clock.path ? clock.phase : undefined;
   const contact = articulationContact(
     frame.pose,
-    model.place,
+    place,
     model.sound?.manner,
     model.sound,
   );
@@ -56,19 +68,20 @@ function DetailAnimation({
         <VocalFolds
           mode={model.phonation}
           tension={model.phonation === 'creaky' ? 0.2 : 0.5}
+          phase={phase}
           animated={animate && !paused}
           detailed
         />
       )}
       <VocalTract
         pose={frame.pose}
-        place={model.place}
+        place={place}
         display={{ labels: true, zones: true, points: false, airflow: true }}
         highlightContact
         flow={frame.flow}
         pressure={frame.pressure}
         lateral={model.lateral || frame.flow === 'lateral'}
-        animated={!paused}
+        animated={clock.path ? clock.playing : !paused}
       />
       <div className="reference-phase">
         <AudioLines size={15} />
@@ -85,7 +98,8 @@ function DetailAnimation({
       <div className="reference-insets">
         <Glottis
           phonation={model.phonation}
-          voiced={model.sound?.voiced ?? true}
+          phase={phase}
+          voiced={live?.voiced ?? model.sound?.voiced ?? true}
           openness={frame.pose.glottis}
           animated={animate && !paused && progress < 1}
         />
@@ -103,7 +117,9 @@ function DetailAnimation({
           />
         )}
       </div>
-      <figcaption>{model.description}动画与录音不逐帧同步。</figcaption>
+      <figcaption>
+        {model.description}录音分段驱动剖面，动作和声带周期为教学近似。
+      </figcaption>
     </figure>
   );
 }
@@ -150,6 +166,7 @@ export function IPAReferenceDetails({
     setPlayback('loading');
     // Reference clips are cached under public/audio when available. Keep the
     // official URL as a transparent fallback for a partially populated cache.
+    focusMedia(audio);
     audio.src = resolveAudioUrl(ipaReferenceLocalAudio[next.url] ?? next.url);
     void audio.play().catch(() => {
       if (token === generation.current) {
@@ -160,7 +177,20 @@ export function IPAReferenceDetails({
   }
   const illustration =
     clip?.example || clip?.context[0] || example.split(/[ ·]/)[0];
-  const model = illustration ? referencePreview(illustration) : null;
+  const clock = useMediaClock(
+    player.current,
+    clip ? (ipaReferenceLocalAudio[clip.url] ?? clip.url) : '',
+  );
+  const model =
+    (illustration ? referencePreview(illustration) : null) ??
+    (clip
+      ? {
+          from: rest,
+          to: rest,
+          place: 'alveolar' as const,
+          description: '按示例近似展示音段，声调与语调请结合原音及语谱图观察。',
+        }
+      : null);
   return (
     <>
       <div className="mark-detail-heading">
@@ -255,6 +285,7 @@ export function IPAReferenceDetails({
                         return;
                       }
                       if (playback === 'paused') {
+                        if (player.current) focusMedia(player.current);
                         void player.current
                           ?.play()
                           .catch(() => setError('播放未成功，请重试。'));
@@ -296,6 +327,7 @@ export function IPAReferenceDetails({
           ) : (
             <p>原站未列出此记号的独立录音，可结合记音示例理解。</p>
           )}
+          <RecordingPanel clock={clock} />
           <a href={ipaAudioSource} target="_blank" rel="noreferrer">
             IPA 互动音标表 · 录音来源 ↗
           </a>
@@ -312,6 +344,10 @@ export function IPAReferenceDetails({
               <button
                 className="text-button"
                 onClick={() => {
+                  if (clip) {
+                    play(clip);
+                    return;
+                  }
                   setAnimationPaused(false);
                   setReplay((n) => n + 1);
                 }}
@@ -326,6 +362,7 @@ export function IPAReferenceDetails({
             <DetailAnimation
               key={`${illustration}-${replay}`}
               model={model}
+              clock={clock}
               animate={replay > 0}
               paused={animationPaused}
             />
