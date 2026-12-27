@@ -104,14 +104,32 @@
 .text-button {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
   font-size: 12px;
-  padding: 7px 12px;
-  border: 1px solid light-dark(#dce2d0, var(--night-border));
-  border-radius: 5px;
-  color: light-dark(#718360, var(--night-ink));
-  background: light-dark(#fafbf5, var(--night-raised));
-  margin: 5px;
+  font-weight: 500;
+  padding: 0 11px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  color: var(--foreground);
+  background: var(--muted);
+  margin: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.text-button:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--primary);
+  color: var(--accent-foreground);
+}
+.text-button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .difference-card {
   background: light-dark(#edf1e4, var(--night-muted));
@@ -1621,13 +1639,13 @@ output.notice {
   max-height: min(640px, 80vh);
   overflow-y: auto;
   padding: 22px;
-  border: 1px solid light-dark(#c4ccb8, #56614e);
+  border: 1px solid var(--input);
   border-radius: 14px;
-  background: light-dark(#fcfaf3, #242c25);
-  color: light-dark(#384431, #e0e3d6);
-  box-shadow: 0 18px 65px #0004;
-  font-size: 16px;
-  line-height: 1.8;
+  background: var(--popover);
+  color: var(--foreground);
+  box-shadow: 0 18px 65px light-dark(#0003, #0009);
+  font-size: 15px;
+  line-height: 1.75;
 }
 .sibilant-popover p {
   margin: 12px 0;
@@ -1675,37 +1693,358 @@ output.notice {
     grid-column: auto;
   }
 }
-.phonation-lab {
+/* Unified PhonationLab tab: shares .lab-grid, .vocal-panel, and .sound-card. */
+.phonation-tab {
+  align-items: start;
+}
+.phonation-tab .vocal-panel {
   min-width: 0;
 }
-.phonation-heading {
-  display: flex;
-  gap: 16px;
-  justify-content: space-between;
-  align-items: center;
+.phonation-stage {
+  padding-bottom: 18px;
 }
-.phonation-heading h2 {
-  margin: 8px 0 18px;
-  font-size: 22px;
+.phonation-stage .vocal-folds-large {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  margin: 4px auto 12px;
+  color: var(--foreground);
+}
+.phonation-figure-summary {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--tract-contact);
+  border-radius: 8px;
+  background: light-dark(#f6f7f0, var(--night-surface));
+}
+.phonation-figure-summary .phonation-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+}
+.phonation-current strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.phonation-current span {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.phonation-figure-summary p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: light-dark(#566052, var(--night-copy));
+}
+.phonation-trace-band {
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: light-dark(#f8f9f2, var(--night-surface));
+}
+.phonation-trace-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+.phonation-trace-head strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.phonation-trace-head span {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+.phonation-trace-band svg {
+  display: block;
+  width: 100%;
+  height: 62px;
+  color: var(--muted-foreground);
+}
+.phonation-trace-band small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.phonation-scope-wrap {
+  padding: 14px 18px 16px;
+}
+.phonation-scope-wrap .recording-panel {
+  margin: 0;
+}
+.phonation-scope-wrap .recording-scope canvas {
+  height: clamp(120px, 14vw, 172px);
+}
+.phonation-controls-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.phonation-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.phonation-card-header h2 {
+  margin-top: 6px;
+  font-size: 19px;
+  font-weight: 550;
+  color: var(--foreground);
+}
+.phonation-card-header .english-name {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.phonation-block {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.phonation-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.phonation-section-title span {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
 }
 .phonation-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.phonation-options button {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.phonation-options button:hover {
+  background: var(--accent);
+  border-color: var(--primary);
+}
+.phonation-options button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--primary);
+  color: var(--accent-foreground);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.phonation-options button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.phonation-composites,
+.phonation-scope {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+}
+.phonation-composites {
+  margin-top: 8px;
+}
+.phonation-composites summary,
+.phonation-scope summary {
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--foreground);
+  font-weight: 500;
+}
+.phonation-composites .phonation-options {
+  margin-top: 6px;
+}
+.phonation-continuum {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: light-dark(#f3f5ec, var(--night-surface));
+}
+.phonation-controls-card .range {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.phonation-controls-card .range label {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--foreground);
+}
+.phonation-path-stops {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 6px;
+}
+.phonation-path-stops button {
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
+}
+.phonation-path-stops button:hover {
+  color: var(--foreground);
+  background: var(--muted);
+}
+.phonation-path-stops button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--primary);
+  color: var(--accent-foreground);
+  font-weight: 500;
+}
+.phonation-path-stops button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.phonation-continuum .chart-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.phonation-dimensions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 20px;
+}
+.phonation-dimensions > div {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.phonation-dimensions small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.phonation-recording {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+}
+.phonation-recording audio[hidden] {
+  display: none;
+}
+.phonation-recording output {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.phonation-recording details {
+  margin-top: 8px;
+}
+.phonation-recording summary {
+  cursor: pointer;
+  color: var(--foreground);
+  font-size: 12px;
+}
+.phonation-recording a,
+.phonation-scope a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.phonation-play-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.phonation-options button {
-  flex: 1 1 95px;
-  min-height: 42px;
-  border: 1px solid light-dark(#c5cebb, #65715b);
+.phonation-play-buttons button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 140px;
+  padding: 9px 12px;
+  border: 1px solid var(--input);
   border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font-size: 14px;
+  color: var(--foreground);
+  background: var(--muted);
+  text-align: left;
   cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
-.phonation-options button[aria-pressed='true'] {
-  background: light-dark(#e6ecd9, #46563d);
-  border-color: light-dark(#697d50, #a8bb8b);
+.phonation-play-buttons button:hover {
+  background: var(--accent);
+  border-color: var(--primary);
+}
+.phonation-play-buttons button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--primary);
+  color: var(--accent-foreground);
+}
+.phonation-play-buttons button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.phonation-play-buttons button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.phonation-play-buttons button > svg {
+  flex-shrink: 0;
+}
+.phonation-play-buttons span {
+  display: grid;
+  gap: 1px;
+}
+.phonation-play-buttons strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.phonation-play-buttons small {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+.phonation-scope {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.phonation-scope > p,
+.phonation-scope > ul {
+  margin: 8px 0;
+  max-width: 72ch;
 }
 .vocal-folds-large {
   display: block;
@@ -1713,7 +2052,7 @@ output.notice {
   max-width: 480px;
   height: auto;
   margin: 14px auto;
-  color: light-dark(#546048, #d3dcc6);
+  color: var(--foreground);
 }
 .inset .vocal-folds-small {
   width: 80px;
@@ -1729,6 +2068,12 @@ output.notice {
     max-width: 54px;
     max-height: 38px;
   }
+  .phonation-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .phonation-dimensions {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 720px) {
   .inset .vocal-folds-small {
@@ -1737,42 +2082,6 @@ output.notice {
     max-width: 48px;
     max-height: 36px;
   }
-}
-.phonation-lab > p {
-  font-size: 16px;
-  line-height: 1.8;
-}
-.phonation-lab > .chart-note {
-  font-size: 14px;
-}
-.phonation-recording {
-  padding-top: 16px;
-  border-top: 1px solid light-dark(#dce2d2, #4b5745);
-  font-size: 14px;
-  line-height: 1.8;
-}
-.phonation-recording h3 {
-  font-size: 16px;
-  margin: 0 0 10px;
-}
-.phonation-recording audio {
-  display: block;
-  width: 100%;
-  margin: 10px 0;
-}
-.phonation-recording select {
-  padding: 6px 10px;
-  border: 1px solid light-dark(#c5cebb, #65715b);
-  border-radius: 6px;
-  background: light-dark(#fcfaf3, #242c25);
-  color: inherit;
-}
-.phonation-recording output {
-  display: block;
-}
-.phonation-recording summary {
-  cursor: pointer;
-  margin-top: 12px;
 }
 .reference-animation > .vocal-folds-large {
   max-width: 360px;
@@ -1783,287 +2092,21 @@ output.notice {
   gap: 18px;
   min-width: 0;
 }
-.phonation-composites,
-.phonation-scope {
-  margin: 16px 0;
-  font-size: 14px;
-  line-height: 1.85;
+.recording-loading {
+  animation: recording-spin 1s linear infinite;
 }
-.phonation-composites summary,
-.phonation-scope summary {
-  cursor: pointer;
-  padding: 8px 0;
-}
-.phonation-composites .phonation-options {
-  margin-top: 8px;
-}
-.phonation-current {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 18px 0 0;
-}
-.phonation-current strong {
-  font-size: 18px;
-}
-.phonation-current span {
-  font-size: 14px;
-  opacity: 0.8;
-}
-.phonation-continuum {
-  border-block: 1px solid light-dark(#dce2d2, #4b5745);
-  padding: 12px 0;
-  margin: 16px 0;
-}
-.phonation-lab .range {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 13px;
-  margin: 12px 0;
-}
-.phonation-lab .range label {
-  font-size: 14px;
-  line-height: 1.7;
-}
-.phonation-path-stops {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
-}
-.phonation-path-stops button {
-  padding: 8px 4px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-.phonation-path-stops button[aria-pressed='true'] {
-  background: light-dark(#e6ecd9, #46563d);
-}
-.phonation-path-stops button:focus-visible {
-  outline: 2px solid #ba9951;
-  outline-offset: 2px;
-}
-.phonation-dimensions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 24px;
-}
-.phonation-dimensions small,
-.phonation-trace small {
-  font-size: 14px;
-  line-height: 1.7;
-  opacity: 0.8;
-}
-.phonation-trace {
-  margin: 20px 0;
-  padding: 14px;
-  background: light-dark(#f0f3e8, #283126);
-  border-radius: 8px;
-}
-.phonation-trace > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  font-size: 14px;
-}
-.phonation-trace svg {
-  width: 100%;
-  height: 85px;
-}
-.phonation-scope a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-@media (max-width: 540px) {
-  .phonation-dimensions {
-    grid-template-columns: 1fr;
-  }
-  .phonation-heading {
-    align-items: flex-start;
-  }
-  .phonation-heading .text-button {
-    flex-shrink: 0;
-  }
-}
-
-/* Full-width phonation workbench below the two-column vowel explorer. */
-.vowel-lab > .phonation-lab {
-  grid-column: 1 / -1;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 16px;
-  border-color: light-dark(#ccd5bf, #55614d);
-  box-shadow: 0 8px 28px light-dark(#303b2010, #00000016);
-}
-.phonation-lab .phonation-heading {
-  padding: 24px 28px;
-  border-bottom: 1px solid light-dark(#dce2d2, #4b5745);
-  background: linear-gradient(
-    110deg,
-    light-dark(#eaf0df, #303d2b),
-    transparent 75%
-  );
-}
-.phonation-lab .phonation-heading h2 {
-  margin: 6px 0 0;
-  font-size: 24px;
-}
-.phonation-workspace {
-  display: grid;
-  grid-template-columns: minmax(290px, 0.85fr) minmax(0, 1.4fr);
-  gap: 28px;
-  padding: 26px 28px;
-  align-items: start;
-}
-.phonation-observation,
-.phonation-settings {
-  min-width: 0;
-}
-.phonation-figure {
-  padding: 20px 20px 16px;
-  border: 1px solid light-dark(#dce2d2, #43503d);
-  border-radius: 12px;
-  background: light-dark(#f4f6ee, #252f24);
-}
-.phonation-figure .phonation-current {
-  margin: 0;
-  padding-left: 12px;
-  border-left: 3px solid #ba9951;
-}
-.phonation-figure .vocal-folds-large {
-  max-width: 350px;
-  margin: 4px auto;
-}
-.phonation-figure > p {
-  font-size: 14px;
-  line-height: 1.8;
-  margin: 8px 0 0;
-}
-.phonation-section-title {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0 0 14px;
-  font-size: 17px;
-  font-weight: 500;
-}
-.phonation-section-title span {
-  font-size: 14px;
-  font-weight: 400;
-  opacity: 0.7;
-}
-.phonation-settings .phonation-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.phonation-settings .phonation-options button {
-  padding: 8px 6px;
-  line-height: 1.5;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-.phonation-settings .phonation-options button:hover {
-  border-color: #ba9951;
-  background: light-dark(#edf1e3, #34432e);
-}
-.phonation-settings .phonation-options button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1px light-dark(#829664, #a8bb8b);
-}
-.phonation-settings .phonation-composites {
-  margin: 8px 0 16px;
-}
-.phonation-settings .phonation-continuum {
-  margin: 0 0 18px;
-  padding: 12px 16px;
-  border: 1px solid light-dark(#d8dfc9, #505d43);
-  border-radius: 10px;
-  background: light-dark(#f5f5e9, #2e3527);
-}
-.phonation-settings .phonation-continuum .chart-note {
-  margin: 8px 0 0;
-  line-height: 1.75;
-}
-.phonation-settings .phonation-dimensions {
-  gap: 16px 24px;
-}
-.phonation-settings .phonation-dimensions > div {
-  padding-bottom: 10px;
-  border-bottom: 1px solid light-dark(#e0e5d7, #424e3c);
-}
-.phonation-settings .phonation-dimensions .range {
-  margin-top: 0;
-}
-.phonation-observation .phonation-trace {
-  margin: 14px 0;
-  padding: 12px 14px;
-}
-.phonation-observation .phonation-trace svg {
-  height: 65px;
-}
-.phonation-observation .phonation-trace > div {
-  gap: 4px;
-  flex-direction: column;
-}
-.phonation-observation .phonation-recording {
-  padding: 14px 0 0;
-}
-.phonation-observation .phonation-recording p {
-  margin: 8px 0;
-}
-.phonation-footer {
-  padding: 14px 28px;
-  border-top: 1px solid light-dark(#dce2d2, #4b5745);
-}
-.phonation-footer > .chart-note {
-  margin: 0;
-}
-.phonation-footer .phonation-scope {
-  margin: 4px 0 0;
-}
-.phonation-footer .phonation-scope > p,
-.phonation-footer .phonation-scope > ul {
-  max-width: 100ch;
-}
-@media (max-width: 900px) {
-  .phonation-workspace {
-    grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
-    gap: 20px;
-    padding: 20px;
-  }
-  .phonation-settings .phonation-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .phonation-settings .phonation-dimensions {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 680px) {
-  .phonation-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
-  }
-  .phonation-lab .phonation-heading {
-    padding: 18px 16px;
-  }
-  .phonation-lab .phonation-heading h2 {
-    font-size: 21px;
-  }
-  .phonation-footer {
-    padding: 14px 16px;
-  }
-  .phonation-figure .vocal-folds-large {
-    max-width: 310px;
+@keyframes recording-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .phonation-settings .phonation-options button {
+  .phonation-options button,
+  .phonation-path-stops button,
+  .phonation-play-buttons button,
+  .recording-loading {
     transition: none;
+    animation: none;
   }
 }
 
@@ -2113,64 +2156,6 @@ output.notice {
   font-size: 14px;
   line-height: 1.7;
 }
-.phonation-recording audio[hidden] {
-  display: none;
-}
-.phonation-play-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 12px 0;
-}
-.phonation-play-buttons button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1 1 140px;
-  padding: 11px 14px;
-  border: 1px solid light-dark(#c5cebb, #65715b);
-  border-radius: 8px;
-  color: inherit;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-.phonation-play-buttons button:hover,
-.phonation-play-buttons button[aria-pressed='true'] {
-  background: light-dark(#e6ecd9, #46563d);
-  border-color: #a1b47c;
-}
-.phonation-play-buttons button:focus-visible {
-  outline: 2px solid #ba9951;
-  outline-offset: 3px;
-}
-.phonation-play-buttons button:disabled {
-  cursor: wait;
-  opacity: 0.7;
-}
-.phonation-play-buttons button > svg {
-  flex-shrink: 0;
-}
-.phonation-play-buttons span {
-  display: grid;
-  gap: 2px;
-}
-.phonation-play-buttons strong {
-  font-size: 16px;
-  font-weight: 500;
-}
-.phonation-play-buttons small {
-  font-size: 14px;
-  opacity: 0.75;
-}
-.recording-loading {
-  animation: recording-spin 1s linear infinite;
-}
-@keyframes recording-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (max-width: 900px) {
   .vowel-anatomy-column .diagram-stage .tract-wrap {
     min-height: 480px;
@@ -2197,11 +2182,6 @@ output.notice {
   }
   .vowel-anatomy-column .mouth-panel .front-mouth {
     max-width: 280px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .recording-loading {
-    animation: none;
   }
 }
 
@@ -2263,7 +2243,7 @@ output.notice {
   outline: 2px solid var(--ring);
 }
 
-/* Recording and source–filter controls share the lab's existing palette. */
+/* Recording and source–filter controls share the lab's unified palette. */
 .recording-panel {
   min-width: 0;
   margin: 12px 0;
@@ -2272,9 +2252,43 @@ output.notice {
   font-variant-numeric: tabular-nums;
 }
 .vocal-panel > .recording-panel {
-  margin-inline: 18px;
+  margin: 14px 18px;
 }
-.recording-bar,
+.recording-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-bottom: 8px;
+}
+.recording-bar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.recording-bar-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.recording-bar strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 12.5px;
+  color: var(--foreground);
+}
 .ac-toolbar,
 .ac-title {
   display: flex;
@@ -2283,40 +2297,26 @@ output.notice {
   flex-wrap: wrap;
   justify-content: space-between;
 }
-.recording-bar {
-  margin-bottom: 7px;
-}
-.recording-bar strong {
-  margin-right: auto;
-  font-weight: 500;
-}
-.recording-bar button,
-.recording-bar select,
-.ac-listen,
-.ac-source button {
-  display: inline-flex;
+.ac-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 0;
-  padding: 7px 10px;
-  border-radius: 7px;
-  background: var(--muted);
-  color: var(--foreground);
-  font: inherit;
-  cursor: pointer;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
-.recording-bar button,
-.ac-listen {
-  color: var(--primary-foreground);
-  background: var(--primary);
-  min-height: 34px;
+.ac-footer-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .recording-panel small,
 .acoustics small,
 .ac-caption {
   font-size: 12px;
-  color: light-dark(#626e5e, var(--night-copy));
+  color: var(--muted-foreground);
   line-height: 1.6;
 }
 .recording-scope {
@@ -2324,9 +2324,10 @@ output.notice {
   isolation: isolate;
   overflow: hidden;
   margin-bottom: 5px;
-  background: #162b2e;
+  background: #0c1b1d;
+  border: 1px solid light-dark(#cad6d2, #233739);
   border-radius: 8px;
-  color: #fafcf6;
+  color: #f4f8f4;
 }
 .recording-scope canvas {
   display: block;
@@ -2680,9 +2681,9 @@ output.notice {
   background:
     linear-gradient(
       to bottom,
-      #193536 12%,
-      #517972 12% calc(12% + 1px),
-      #193536 calc(12% + 1px) 25%,
+      #102427 12%,
+      #3f6661 12% calc(12% + 1px),
+      #102427 calc(12% + 1px) 25%,
       transparent 25%
     ),
     repeating-linear-gradient(
@@ -2699,22 +2700,9 @@ output.notice {
 .recording-scope input:disabled {
   opacity: 0;
 }
-.recording-bar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-}
-.recording-bar strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (max-width: 520px) {
-  .recording-bar {
-    grid-template-columns: auto 1fr auto;
-  }
-  .recording-bar strong {
-    grid-column: 1/-1;
-    order: -1;
+@media (max-width: 560px) {
+  .recording-bar-meta {
+    margin-left: 0;
   }
 }
 
@@ -2723,30 +2711,36 @@ output.notice {
 .voice-preview {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
-.voice-picker,
+.voice-picker {
+  flex-wrap: wrap;
+  margin: 12px 0;
+  padding: 8px 12px;
+  color: var(--foreground);
+  font-size: 12.5px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.voice-picker select {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  color: var(--foreground);
+  background: var(--popover);
+}
 .voice-preview {
   margin: 12px 0;
   padding: 8px 12px;
   color: var(--foreground);
-  font-size: 13px;
-  background: var(--muted);
-  border-radius: 9px;
-}
-.voice-preview {
   font-size: 12px;
   flex-wrap: wrap;
-}
-.voice-picker select {
-  flex: 1;
-  min-width: 0;
-  max-width: 80%;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--foreground);
-  background: var(--popover);
+  background: var(--muted);
+  border-radius: 9px;
 }
 .synth-question {
   display: grid;
@@ -2823,32 +2817,8 @@ output.notice {
 }
 
 .phonation-analysis {
-  margin-top: 20px;
+  margin-top: 12px;
   min-width: 0;
-}
-.phonation-analysis .recording-panel {
-  margin: 0;
-}
-.phonation-analysis .recording-bar strong {
-  font-size: 13px;
-}
-.phonation-analysis .recording-scope canvas {
-  height: clamp(126px, 14vw, 180px);
-}
-
-/* With one column, keep the shared scope between the two listening controls. */
-@media (max-width: 680px) {
-  .phonation-settings {
-    display: flex;
-    flex-direction: column;
-  }
-  .phonation-analysis {
-    order: -1;
-    margin: 0 0 18px;
-  }
-  .phonation-settings .voice-preview {
-    margin-top: 0;
-  }
 }
 
 :root {

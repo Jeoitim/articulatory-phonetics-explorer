@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { previewSeconds, type VoiceMonitor } from '../engine/vowel-synth';
 import { Play, Pause, RotateCcw, Square } from 'lucide-react';
 import { displayRate, spectrogram } from '../engine/spectrum';
@@ -13,7 +13,7 @@ function paint(canvas: HTMLCanvasElement, samples: Float32Array) {
   canvas.width = width;
   canvas.height = bins + h;
   const pixels = ctx.createImageData(width, bins);
-  ctx.fillStyle = '#172f30';
+  ctx.fillStyle = '#0e1f22';
   ctx.fillRect(0, 0, width, h);
   const norm = 20 / Math.max(0.01, ...peaks);
   for (let x = 0; x < width; x++) {
@@ -36,11 +36,13 @@ export function RecordingPanel({
   preview = '',
   sourceLabel,
   onPlay,
+  toolbarStart,
 }: {
   clock: MediaClock;
   preview?: string;
   sourceLabel?: string;
   onPlay?: () => void;
+  toolbarStart?: ReactNode;
 }) {
   const { element, fraction, gesture, playing } = clock;
   const path = clock.path || preview;
@@ -81,42 +83,60 @@ export function RecordingPanel({
   return (
     <section className="recording-panel" aria-label="录音与构形同步">
       <div className="recording-bar">
-        <button
-          type="button"
-          disabled={!playable}
-          onClick={element ? clock.toggle : onPlay}
-          aria-label={
-            playing ? '暂停录音' : element ? '继续或重播录音' : '播放录音'
-          }
-        >
-          {playing ? (
-            <Pause size={15} />
-          ) : element?.ended ? (
-            <RotateCcw size={15} />
-          ) : (
-            <Play size={15} />
+        <div className="recording-bar-main">
+          {toolbarStart}
+          <button
+            type="button"
+            className="btn-action btn-primary btn-compact"
+            disabled={!playable}
+            onClick={element ? clock.toggle : onPlay}
+            aria-label={
+              playing ? '暂停录音' : element?.ended ? '重播录音' : '播放录音'
+            }
+          >
+            {playing ? (
+              <>
+                <Pause size={14} />
+                <span>暂停</span>
+              </>
+            ) : element?.ended ? (
+              <>
+                <RotateCcw size={14} />
+                <span>重播</span>
+              </>
+            ) : (
+              <>
+                <Play size={14} />
+                <span>播放录音</span>
+              </>
+            )}
+          </button>
+          {(sourceLabel || gesture?.phase || !toolbarStart) && (
+            <strong>
+              {sourceLabel
+                ? sourceLabel + (gesture ? ' · ' + gesture.phase : '')
+                : (gesture?.phase ?? '波形与语谱图')}
+            </strong>
           )}
-        </button>
-        <strong>
-          {sourceLabel
-            ? sourceLabel + (gesture ? ' · ' + gesture.phase : '')
-            : (gesture?.phase ?? '波形与语谱图')}
-        </strong>
-        <span>
-          {(fraction * duration).toFixed(2)} / {duration.toFixed(2)} s
-        </span>
-        <select
-          disabled={!element}
-          aria-label="录音速度"
-          value={clock.rate}
-          onChange={(e) => clock.speed(Number(e.target.value))}
-        >
-          {[0.25, 0.5, 0.75, 1].map((r) => (
-            <option key={r} value={r}>
-              {r}×
-            </option>
-          ))}
-        </select>
+        </div>
+        <div className="recording-bar-meta">
+          <span>
+            {(fraction * duration).toFixed(2)} / {duration.toFixed(2)} s
+          </span>
+          <select
+            className="btn-select"
+            disabled={!element}
+            aria-label="录音速度"
+            value={clock.rate}
+            onChange={(e) => clock.speed(Number(e.target.value))}
+          >
+            {[0.25, 0.5, 0.75, 1].map((r) => (
+              <option key={r} value={r}>
+                {r}×
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <div className="recording-scope" data-empty={!ready}>
         <canvas
@@ -252,10 +272,12 @@ export function SynthPanel({
   monitor,
   playing,
   toggle,
+  toolbarStart,
 }: {
   monitor?: VoiceMonitor;
   playing: boolean;
   toggle: () => void;
+  toolbarStart?: ReactNode;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -275,18 +297,36 @@ export function SynthPanel({
       aria-label="合成波形与语谱图"
     >
       <div className="recording-bar">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={playing ? '停止合成试听' : '开始合成试听'}
-        >
-          {playing ? <Square size={14} /> : <Play size={15} />}
-        </button>
-        <strong>
-          {playing ? '合成中' : elapsed ? '上次合成' : '合成波形与语谱图'}
-        </strong>
-        <span>{elapsed.toFixed(2)} s</span>
-        <span>窗口 {previewSeconds} s</span>
+        <div className="recording-bar-main">
+          {toolbarStart}
+          <button
+            type="button"
+            className="btn-action btn-primary btn-compact"
+            onClick={toggle}
+            aria-label={playing ? '停止合成试听' : '开始合成试听'}
+          >
+            {playing ? (
+              <>
+                <Square size={13} />
+                <span>停止合成</span>
+              </>
+            ) : (
+              <>
+                <Play size={14} />
+                <span>试听合成</span>
+              </>
+            )}
+          </button>
+          {(playing || elapsed > 0 || !toolbarStart) && (
+            <strong>
+              {playing ? '合成中' : elapsed ? '上次合成' : '合成波形与语谱图'}
+            </strong>
+          )}
+        </div>
+        <div className="recording-bar-meta">
+          <span>{elapsed.toFixed(2)} s</span>
+          <span>窗口 {previewSeconds} s</span>
+        </div>
       </div>
       <div className="recording-scope" data-empty={!elapsed}>
         <canvas ref={ref} aria-label="合成输出的峰值波形与宽带语谱图" />

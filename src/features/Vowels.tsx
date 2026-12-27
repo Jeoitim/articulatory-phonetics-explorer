@@ -6,9 +6,9 @@ import {
   vowelTargets,
   type Formants,
 } from '../engine/vowel-synth';
-import { useRef, useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { PointerEvent } from 'react';
-import { Play, RotateCcw, Volume2 } from 'lucide-react';
+import { Play, RotateCcw } from 'lucide-react';
 import { useAudio } from '../engine/audio';
 import { vowelAudio } from '../data/vowel-audio';
 import { vowels, apicalVowels, vowelChartPoint } from '../data/vowels';
@@ -19,39 +19,38 @@ import { useVowelMotion } from '../engine/vowel-motion';
 import { VocalTract } from '../components/vocal-tract/VocalTract';
 import { FrontMouth } from '../components/vocal-tract/FrontMouth';
 import { Range } from '../components/Controls';
-import { PhonationLab, usePhonation } from './PhonationLab';
+import type { usePhonation } from './PhonationLab';
 
 const demoVowel = vowels.find((v) => v.symbol === 'a')!;
-const demoFormants = vowelTargets(demoVowel);
 
-export function Vowels({ initial }: { initial?: Vowel }) {
+export function Vowels({
+  initial,
+  voice,
+  f0,
+  setF0,
+  natural,
+  setNatural,
+  onOpenPhonation,
+}: {
+  initial?: Vowel;
+  voice: ReturnType<typeof usePhonation>;
+  f0: number;
+  setF0: (n: number) => void;
+  natural: boolean;
+  setNatural: (value: boolean) => void;
+  onOpenPhonation: () => void;
+}) {
   const first = initial ?? demoVowel;
   const audio = useAudio(vowelAudio);
-  const phonationPlayer = useRef<HTMLAudioElement>(null);
   const [value, setValue] = useState<Vowel>(first);
   const [selected, setSelected] = useState<string | null>(first.symbol);
   const [preferSynth, setPreferSynth] = useState(false);
-  const [natural, setNatural] = useState(true);
-  const [f0, setF0] = useState(130);
   const [manual, setManual] = useState<Formants | null>(null);
   const formants = useMemo(
     () => manual ?? vowelTargets(value),
     [value, manual],
   );
-  const voice = usePhonation();
   const synth = useVowelSynth(f0, formants, voice.controls, natural);
-  // The phonation comparison always uses [a], even while the chart
-  // is on a different vowel or the user has edited its formants.
-  const demo = useVowelSynth(f0, demoFormants, voice.controls, natural);
-  function toggleDemo() {
-    if (demo.playing) demo.stop();
-    else {
-      audio.stop();
-      synth.stop();
-      phonationPlayer.current?.pause();
-      demo.play(demoFormants);
-    }
-  }
   function toggleSynth() {
     if (synth.playing) stop();
     else {
@@ -73,14 +72,10 @@ export function Vowels({ initial }: { initial?: Vowel }) {
   const { pose: still, move } = useVowelMotion(() => vowelPose(first));
   const pose = audio.clock.poseFor(still);
   function stop() {
-    demo.stop();
     audio.stop();
     synth.stop();
-    phonationPlayer.current?.pause();
   }
   function play(v: Vowel, asSynth: boolean, f: Formants) {
-    demo.stop();
-    phonationPlayer.current?.pause();
     if (asSynth) {
       audio.stop();
       if (!synth.playing) synth.play(f);
@@ -102,7 +97,6 @@ export function Vowels({ initial }: { initial?: Vowel }) {
   }, [initial]);
   function tune(index: number, n: number) {
     audio.stop();
-    phonationPlayer.current?.pause();
     setPreferSynth(true);
     if (!index) {
       setF0(n);
@@ -115,12 +109,10 @@ export function Vowels({ initial }: { initial?: Vowel }) {
   function free(next: Vowel) {
     const follow = audio.clock.playing;
     audio.stop();
-    phonationPlayer.current?.pause();
     setManual(null);
     setSelected(null);
     setValue(next);
     move(vowelPose(next), true);
-    demo.stop();
     if (follow && !synth.playing) synth.play(vowelTargets(next));
   }
   function adjust(key: 'height' | 'backness' | 'rounding', n: number) {
@@ -154,21 +146,27 @@ export function Vowels({ initial }: { initial?: Vowel }) {
             </h2>
             <div className="panel-actions">
               <button
+                type="button"
+                className="btn-action btn-secondary btn-compact"
                 onClick={() => {
                   stop();
                   move(vowelPose(value), false, rest);
                 }}
-                title="重播口型变化"
-                aria-label="重播口型变化"
+                title="演示口型变化"
+                aria-label="演示口型变化"
               >
-                <Play size={16} />
+                <Play size={14} />
+                <span>演示口型</span>
               </button>
               <button
+                type="button"
+                className="btn-action btn-secondary btn-compact"
                 onClick={() => select(demoVowel)}
                 title="恢复 a"
                 aria-label="恢复 a"
               >
-                <RotateCcw size={16} />
+                <RotateCcw size={14} />
+                <span>恢复 [a]</span>
               </button>
             </div>
           </div>
@@ -239,6 +237,10 @@ export function Vowels({ initial }: { initial?: Vowel }) {
           controls={voice.controls}
           mode={voice.mode}
           chooseVoice={chooseVoice}
+          onOpenPhonation={() => {
+            stop();
+            onOpenPhonation();
+          }}
         />
       </div>
       <div className="right-column vowel-controls">
@@ -348,43 +350,62 @@ export function Vowels({ initial }: { initial?: Vowel }) {
               </span>
             ))}
           </div>
+          {synthetic ? (
+            <SynthPanel
+              monitor={synth.monitor}
+              playing={synth.playing}
+              toggle={toggleSynth}
+              toolbarStart={
+                <fieldset className="segmented" aria-label="元音声源">
+                  {['真实录音', '合成音'].map((label, i) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={synthetic === !!i}
+                      disabled={!i && !hasRecording}
+                      onClick={() => {
+                        const running = audio.clock.playing || synth.playing;
+                        if (synthetic === !!i) return;
+                        setPreferSynth(!!i);
+                        if (running) play(value, !!i, formants);
+                        else stop();
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </fieldset>
+              }
+            />
+          ) : (
+            <RecordingPanel
+              clock={audio.clock}
+              preview={selected ? vowelAudio[selected]?.audioUrl : undefined}
+              onPlay={() => play(value, false, formants)}
+              toolbarStart={
+                <fieldset className="segmented" aria-label="元音声源">
+                  {['真实录音', '合成音'].map((label, i) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={synthetic === !!i}
+                      disabled={!i && !hasRecording}
+                      onClick={() => {
+                        const running = audio.clock.playing || synth.playing;
+                        if (synthetic === !!i) return;
+                        setPreferSynth(!!i);
+                        if (running) play(value, !!i, formants);
+                        else stop();
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </fieldset>
+              }
+            />
+          )}
           <div className="vowel-audio">
-            <div className="ac-toolbar">
-              <div className="ac-source" role="group" aria-label="元音声源">
-                {['真实录音', '合成音'].map((label, i) => (
-                  <button
-                    key={label}
-                    type="button"
-                    aria-pressed={synthetic === !!i}
-                    disabled={!i && !hasRecording}
-                    onClick={() => {
-                      const running = audio.clock.playing || synth.playing;
-                      if (synthetic === !!i) return;
-                      setPreferSynth(!!i);
-                      if (running) play(value, !!i, formants);
-                      else stop();
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <button
-                className="ac-listen"
-                type="button"
-                onClick={() => {
-                  if (synth.playing || audio.clock.playing) stop();
-                  else play(value, synthetic, formants);
-                }}
-              >
-                <Volume2 size={15} />
-                {synth.playing || audio.clock.playing
-                  ? '停止'
-                  : synthetic
-                    ? '播放合成音'
-                    : '播放录音'}
-              </button>
-            </div>
             <output aria-live="polite">
               {synthetic
                 ? synth.error ||
@@ -442,19 +463,6 @@ export function Vowels({ initial }: { initial?: Vowel }) {
             value={value.rounding}
             onChange={(n) => adjust('rounding', n)}
           />
-          {synthetic ? (
-            <SynthPanel
-              monitor={synth.monitor}
-              playing={synth.playing}
-              toggle={toggleSynth}
-            />
-          ) : (
-            <RecordingPanel
-              clock={audio.clock}
-              preview={selected ? vowelAudio[selected]?.audioUrl : undefined}
-              onPlay={() => play(value, false, formants)}
-            />
-          )}
           <div
             className="vowel-equivalents-slot"
             aria-hidden={!showEquivalents}
@@ -548,19 +556,6 @@ export function Vowels({ initial }: { initial?: Vowel }) {
           </div>
         </section>
       </div>
-      <PhonationLab
-        monitor={demo.monitor}
-        synthError={demo.error}
-        voice={voice}
-        playing={demo.playing}
-        toggle={toggleDemo}
-        onPlayRecording={() => {
-          demo.stop();
-          audio.stop();
-          synth.stop();
-        }}
-        player={phonationPlayer}
-      />
     </div>
   );
 }

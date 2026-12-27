@@ -351,7 +351,8 @@ export function Lessons() {
                     <span>{anim.playing ? '暂停动画' : '播放动画'}</span>
                   </button>
                   <button
-                    className="text-button"
+                    type="button"
+                    className="btn-action btn-primary btn-compact"
                     onClick={() => {
                       if (anim.playing) anim.edit(anim.pose);
                       void audio.play(lesson.target!);

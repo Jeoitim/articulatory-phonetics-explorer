@@ -1,32 +1,165 @@
-/* 将原有日间配色与统一的夜间背景表面配对。 */
+/* 将原有日间配色与高对比深墨松石炭黑夜间表面配对。 */
 :root {
   color-scheme: light dark;
-  --tract-contact: light-dark(#b38c3f, #e3c483);
-  --tract-active: light-dark(#fff5dd, #735d3a);
-  --tract-passive: light-dark(#5898ad, #83bdd1);
-  --night-surface: #1c2420;
-  --night-raised: #222b25;
-  --night-muted: #2b352d;
-  --night-border: #3c4840;
-  --night-ring: #8da680;
-  --night-ink: #c5d8b9;
-  --night-copy: #b8c3b2;
-  --night-subtle: #a5b19f;
-  --night-gold: #d9bb7c;
-  --night-blue: #89c3d5;
-  --night-warm: #383328;
-  --background: light-dark(#f7f8f2, #151c18);
-  --foreground: light-dark(#303a31, #e3e9df);
-  --primary: light-dark(#52634c, #a6be95);
+  --tract-canvas: light-dark(#faf8f2, #0f1412);
+  --tract-contact: light-dark(#b38c3f, #e8be6b);
+  --tract-active: light-dark(#fff5dd, #4d3d22);
+  --tract-passive: light-dark(#5898ad, #7cc4d9);
+  --night-surface: #0f1412;
+  --night-raised: #141a17;
+  --night-muted: #1c2420;
+  --night-elevated: #232d28;
+  --night-border: #27322c;
+  --night-border-strong: #37473e;
+  --night-ring: #9dc782;
+  --night-ink: #eef3ec;
+  --night-copy: #b8c4bc;
+  --night-subtle: #8c9a91;
+  --night-gold: #e8be6b;
+  --night-blue: #7cc4d9;
+  --night-warm: #2b2418;
+  --background: light-dark(#f7f8f2, #0b0f0d);
+  --foreground: light-dark(#303a31, #eef3ec);
+  --primary: light-dark(#52634c, #9dc782);
   --muted: light-dark(#eceee5, var(--night-muted));
-  --primary-foreground: light-dark(#fff, #182115);
-  --muted-foreground: light-dark(#787a70, var(--night-subtle));
+  --primary-foreground: light-dark(#ffffff, #0d160c);
+  --muted-foreground: light-dark(#6c7265, var(--night-subtle));
   --border: light-dark(#e1e2d8, var(--night-border));
-  --input: light-dark(#dcdfd3, var(--night-border));
+  --input: light-dark(#d8ddd0, var(--night-border-strong));
   --ring: light-dark(#718268, var(--night-ring));
   --popover: light-dark(#fffef9, var(--night-raised));
-  --accent: light-dark(#edf0e5, #35432f);
-  --accent-foreground: light-dark(#344333, #dce9d2);
+  --accent: light-dark(#eaf0e2, #223024);
+  --accent-foreground: light-dark(#2f422b, #dff0d5);
+}
+
+/* Shared action buttons and segmented controls. */
+.btn-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    filter 140ms ease;
+}
+.btn-action svg {
+  flex-shrink: 0;
+}
+.btn-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+.btn-primary {
+  border: 1px solid transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(light-dark(0.94, 1.07));
+}
+.btn-secondary {
+  border: 1px solid var(--input);
+  background: var(--muted);
+  color: var(--foreground);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--primary);
+  color: var(--accent-foreground);
+}
+.btn-secondary[aria-pressed='true'],
+.btn-secondary[aria-expanded='true'] {
+  background: var(--accent);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.btn-ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.btn-compact {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.btn-select {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  background: var(--muted);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-select:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.btn-select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+.segmented button:hover:not(:disabled) {
+  color: var(--foreground);
+}
+.segmented button[aria-pressed='true'] {
+  background: var(--popover);
+  color: var(--foreground);
+  box-shadow: 0 1px 3px light-dark(#00000014, #0000004d);
+}
+.segmented button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 :root[data-theme='light'] {
@@ -144,12 +277,12 @@
 
 /* 解剖组织之外的标签需要独立的主题文字颜色。 */
 .anatomy-callouts {
-  fill: light-dark(#817568, #d8cdbb);
+  fill: light-dark(#817568, #e2d7c5);
   stroke: light-dark(#afa38d, #a99d88);
 }
 .anatomy-callouts text {
   paint-order: stroke;
-  stroke: var(--background);
+  stroke: var(--tract-canvas);
   stroke-width: 3px;
   stroke-linejoin: round;
 }
@@ -163,19 +296,19 @@
   color: light-dark(#8a7039, var(--night-gold));
 }
 .atlas-tract {
-  background: light-dark(#faf8f2, #202722);
+  background: var(--tract-canvas);
 }
 .atlas-tract .tract-label {
-  background: light-dark(#fbf8f1e8, #2c3029f2);
+  background: light-dark(#fbf8f1e8, #1a211de8);
 }
 .impossible,
 .half-impossible {
   background: repeating-linear-gradient(
     135deg,
-    light-dark(#e8ecdf, #303b32),
-    light-dark(#e8ecdf, #303b32) 2px,
-    light-dark(#ecf0e4, #283129) 2px,
-    light-dark(#ecf0e4, #283129) 5px
+    light-dark(#e8ecdf, #1b221e),
+    light-dark(#e8ecdf, #1b221e) 2px,
+    light-dark(#ecf0e4, #161c19) 2px,
+    light-dark(#ecf0e4, #161c19) 5px
   );
 }
 

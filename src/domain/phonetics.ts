@@ -119,4 +119,10 @@ export type Match = {
   proximity: number;
   gap: number;
 };
-export type Mode = 'explore' | 'build' | 'compare' | 'lessons' | 'vowels';
+export type Mode =
+  | 'explore'
+  | 'build'
+  | 'compare'
+  | 'lessons'
+  | 'vowels'
+  | 'phonation';

@@ -16,6 +16,7 @@ import {
   MousePointer2,
   Settings2,
   Code2,
+  Waves,
 } from 'lucide-react';
 import { ThemeSwitch } from '../components/ThemeSwitch';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -32,6 +33,7 @@ import { Compare } from '../features/Compare';
 import { Lessons } from '../features/Lessons';
 import type { Vowel } from '../data/vowels';
 import { Vowels } from '../features/Vowels';
+import { PhonationLab, usePhonation } from '../features/PhonationLab';
 import { useExplorerTool } from '../engine/webmcp';
 import { useAudio, variantAudioFor } from '../engine/audio';
 const initial = soundBySymbol('ʃ');
@@ -48,7 +50,10 @@ export default function Explorer() {
     airflow: true,
   });
   const [vowel, setVowel] = useState<Vowel>();
+  const [vowelF0, setVowelF0] = useState(130);
+  const [vowelNatural, setVowelNatural] = useState(true);
   const [settings, setSettings] = useState(false);
+  const voice = usePhonation();
   const animation = useArticulation(initial);
   const audio = useAudio();
   const sync = audio.clock.gesture;
@@ -196,6 +201,7 @@ export default function Explorer() {
   const atlas = useMemo(
     () =>
       mode !== 'vowels' &&
+      mode !== 'phonation' &&
       mode !== 'compare' && (
         <IPAChart
           key={mode}
@@ -282,6 +288,9 @@ export default function Explorer() {
             <TabsTrigger value="vowels">
               <AudioLines /> 元音 <span>Vowels</span>
             </TabsTrigger>
+            <TabsTrigger value="phonation">
+              <Waves /> 发声态 <span>Phonation</span>
+            </TabsTrigger>
             <TabsTrigger value="compare">
               <GitCompareArrows />
               对比 <span>Compare</span>
@@ -293,7 +302,32 @@ export default function Explorer() {
           </TabsList>
         </Tabs>
         {mode === 'vowels' ? (
-          <Vowels initial={vowel} />
+          <Vowels
+            initial={vowel}
+            voice={voice}
+            f0={vowelF0}
+            setF0={setVowelF0}
+            natural={vowelNatural}
+            setNatural={setVowelNatural}
+            onOpenPhonation={() => {
+              setMode('phonation');
+              requestAnimationFrame(() =>
+                window.scrollTo({ top: 0, behavior: 'smooth' }),
+              );
+            }}
+          />
+        ) : mode === 'phonation' ? (
+          <PhonationLab
+            voice={voice}
+            f0={vowelF0}
+            natural={vowelNatural}
+            onOpenVowels={() => {
+              setMode('vowels');
+              requestAnimationFrame(() =>
+                window.scrollTo({ top: 0, behavior: 'smooth' }),
+              );
+            }}
+          />
         ) : mode === 'compare' ? (
           <Compare
             sounds={comparison}
@@ -318,18 +352,24 @@ export default function Explorer() {
                   </div>
                   <div className="panel-actions">
                     <button
+                      type="button"
+                      className="btn-action btn-secondary btn-compact"
                       onClick={() => select(selected.symbol)}
                       title="恢复当前音的教学姿态"
                       aria-label="重置姿态"
                     >
-                      <RotateCcw size={16} />
+                      <RotateCcw size={14} />
+                      <span>重置姿态</span>
                     </button>
                     <button
+                      type="button"
+                      className="btn-action btn-secondary btn-compact"
                       onClick={() => setSettings(!settings)}
                       aria-expanded={settings}
                       aria-label="显示设置"
                     >
-                      <Settings2 size={17} />
+                      <Settings2 size={14} />
+                      <span>显示设置</span>
                     </button>
                   </div>
                 </div>
@@ -422,7 +462,8 @@ export default function Explorer() {
                 />
                 <div className="playback">
                   <button
-                    className="play-button"
+                    type="button"
+                    className="btn-action btn-secondary btn-compact"
                     onClick={() => {
                       audio.stop();
                       return mode === 'build'
@@ -432,9 +473,15 @@ export default function Explorer() {
                     aria-label={animation.playing ? '暂停动画' : '播放发音动画'}
                   >
                     {animation.playing ? (
-                      <Pause size={16} />
+                      <>
+                        <Pause size={14} />
+                        <span>暂停动画</span>
+                      </>
                     ) : (
-                      <Play size={16} fill="currentColor" />
+                      <>
+                        <Play size={14} />
+                        <span>慢放动画</span>
+                      </>
                     )}
                   </button>
                   <div className="timeline">
@@ -460,7 +507,8 @@ export default function Explorer() {
                     />
                   </div>
                   <button
-                    className="speed-button"
+                    type="button"
+                    className="btn-action btn-secondary btn-compact"
                     onClick={() =>
                       animation.setSpeed(
                         animation.speed === 0.5
@@ -475,7 +523,8 @@ export default function Explorer() {
                     {animation.speed}×
                   </button>
                   <button
-                    className="icon-button"
+                    type="button"
+                    className="btn-action btn-secondary btn-compact"
                     aria-label="下一发音阶段"
                     onClick={() => {
                       audio.stop();
@@ -486,7 +535,8 @@ export default function Explorer() {
                       );
                     }}
                   >
-                    <StepForward size={16} />
+                    <StepForward size={14} />
+                    <span>单步</span>
                   </button>
                 </div>
               </section>

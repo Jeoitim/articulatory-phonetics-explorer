@@ -201,7 +201,7 @@ export function FrontMouth({
         x="150"
         y="217"
         textAnchor="middle"
-        fill="light-dark(#7f806f, #b4c2a8)"
+        fill="var(--muted-foreground)"
         fontSize="12"
       >
         {rounding > 0.65

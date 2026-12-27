@@ -359,7 +359,7 @@ export function VocalTract({
             y="0"
             width="800"
             height="1000"
-            fill="light-dark(#faf8f2, #202722)"
+            fill="var(--tract-canvas)"
             stroke="none"
           />
           {/* Cavity hit regions are beneath the anatomy: tissue, teeth and
@@ -632,7 +632,7 @@ export function VocalTract({
               fill={
                 pose.glottis < 0.05
                   ? 'light-dark(#c48d7c, #a97662)'
-                  : 'light-dark(#fcf8ed, #202722)'
+                  : 'var(--tract-canvas)'
               }
               stroke="light-dark(#aa8c74, #bf9c7e)"
             />

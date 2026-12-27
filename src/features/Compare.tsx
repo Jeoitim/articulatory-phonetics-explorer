@@ -124,7 +124,8 @@ export function Compare({
                   </SelectContent>
                 </Select>
                 <button
-                  className="icon-button"
+                  type="button"
+                  className="btn-action btn-secondary btn-compact"
                   onClick={() => {
                     anim.select(sa);
                     setListening(i);
@@ -132,7 +133,8 @@ export function Compare({
                   }}
                   aria-label={`播放 ${s.symbol}`}
                 >
-                  <Volume2 size={18} />
+                  <Volume2 size={14} />
+                  <span>试听</span>
                 </button>
               </div>
               <VocalTract
@@ -183,14 +185,25 @@ export function Compare({
       <RecordingPanel clock={clock} />
       <div className="compare-play">
         <button
-          className="play-button"
+          type="button"
+          className="btn-action btn-primary"
           onClick={() => {
             onStop();
             anim.play();
           }}
           aria-label="同步播放对比动画"
         >
-          {anim.playing ? <Pause size={16} /> : <Play size={16} />}
+          {anim.playing ? (
+            <>
+              <Pause size={14} />
+              <span>暂停对比</span>
+            </>
+          ) : (
+            <>
+              <Play size={14} />
+              <span>同步演示</span>
+            </>
+          )}
         </button>
         <Range
           label="同步发音阶段"
@@ -200,9 +213,13 @@ export function Compare({
             anim.scrub(n);
           }}
         />
-        <button className="text-button" onClick={() => pair(b, a)}>
+        <button
+          type="button"
+          className="btn-action btn-secondary"
+          onClick={() => pair(b, a)}
+        >
           <ArrowRightLeft size={14} />
-          交换 A / B
+          <span>交换 A / B</span>
         </button>
       </div>
       <div className="difference-card">

@@ -86,11 +86,13 @@ export function SoundCard({
           </div>
           {canPlayAudio && (
             <button
-              className="audio-button"
+              className="btn-action btn-primary"
+              type="button"
               onClick={onAudio}
               aria-label={`播放 ${displayedSymbol} 示例发音`}
             >
-              <Volume2 size={22} />
+              <Volume2 size={16} />
+              <span>试听发音</span>
             </button>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { Play, RotateCcw, SlidersHorizontal, Square } from 'lucide-react';
 import { measured } from '../data/measured-vowels';
 import type { Formants } from '../engine/vowel-synth';
 import {
@@ -193,9 +194,11 @@ export const VowelAcoustics = memo(function VowelAcoustics({
   chooseVoice,
   natural,
   setNatural,
+  onOpenPhonation,
 }: {
   natural: boolean;
   setNatural: (value: boolean) => void;
+  onOpenPhonation?: () => void;
   controls: PhonationControls;
   mode: Phonation | null;
   chooseVoice: (mode: Phonation) => void;
@@ -247,9 +250,10 @@ export const VowelAcoustics = memo(function VowelAcoustics({
           {source.tone ? '谱线' : '无周期谱线'} <b>滤波器</b>
         </span>
       </div>
-      <label className="voice-picker">
-        发声态
+      <div className="voice-picker">
+        <label htmlFor="vowel-phonation-select">发声态</label>
         <select
+          id="vowel-phonation-select"
           value={mode ?? ''}
           onChange={(e) => chooseVoice(e.target.value as Phonation)}
         >
@@ -268,7 +272,17 @@ export const VowelAcoustics = memo(function VowelAcoustics({
             </optgroup>
           ))}
         </select>
-      </label>
+        {onOpenPhonation && (
+          <button
+            type="button"
+            className="btn-action btn-secondary btn-compact"
+            onClick={onOpenPhonation}
+          >
+            <SlidersHorizontal size={13} />
+            <span>喉部微调</span>
+          </button>
+        )}
+      </div>
       <Response f={f} f0={f0} rate={rate} source={source} />
       <p className="ac-caption">
         相对 dB ·{' '}
@@ -320,16 +334,37 @@ export const VowelAcoustics = memo(function VowelAcoustics({
           </label>
         ))}
       </div>
-      <div className="ac-title">
+      <div className="ac-footer-actions">
         <small>
           {custom ? '手调中 · 移动舌位后恢复联动' : '共振峰随舌位与圆唇联动'}
         </small>
-        <button className="text-button" type="button" onClick={reset}>
-          复位
-        </button>
-        <button className="ac-listen" type="button" onClick={toggle}>
-          {playing ? '停止合成' : '试听合成'}
-        </button>
+        <div className="ac-footer-buttons">
+          <button
+            className="btn-action btn-secondary btn-compact"
+            type="button"
+            onClick={reset}
+          >
+            <RotateCcw size={14} />
+            <span>复位参数</span>
+          </button>
+          <button
+            className="btn-action btn-primary btn-compact"
+            type="button"
+            onClick={toggle}
+          >
+            {playing ? (
+              <>
+                <Square size={13} />
+                <span>停止合成</span>
+              </>
+            ) : (
+              <>
+                <Play size={14} />
+                <span>试听合成</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </section>
   );
