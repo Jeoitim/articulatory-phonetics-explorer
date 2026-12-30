@@ -1,8 +1,17 @@
-# Articulatory Phonetics Explorer
-
-**English** | [简体中文](README.zh-CN.md)
-
-An interactive articulatory phonetics laboratory built with React, strict TypeScript, and deformable inline SVGs. Explore how place, manner, voicing, the velum, phonation, and airstream mechanisms work together to produce speech sounds.
+<div align="center" style="text-align: center;">
+  <p align="center" style="text-align: center;">
+    <img alt="Articulatory Phonetics Explorer" src="docs/logo.png" width="72" height="77" />
+  </p>
+  <h1 align="center" style="text-align: center;">Articulatory Phonetics Explorer</h1>
+  <p align="center" style="text-align: center;"><strong>See how speech sounds happen.</strong></p>
+  <p align="center" style="text-align: center;">
+    An interactive articulatory phonetics laboratory built with React, strict TypeScript, and deformable inline SVGs.<br />
+    Explore how place, manner, voicing, the velum, phonation, and airstream mechanisms work together to produce speech sounds.
+  </p>
+  <p align="center" style="text-align: center;">
+    <strong>English</strong> &nbsp;|&nbsp; <a href="README.zh-CN.md">简体中文</a>
+  </p>
+</div>
 
 ## Interface Preview
 

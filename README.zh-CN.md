@@ -1,8 +1,17 @@
-# Articulatory Phonetics Explorer
-
-[English](README.md) | **简体中文**
-
-交互式调音语音学实验室。使用 React、TypeScript strict 和可变形 SVG 展示调音部位、方法、声带、软腭、发声态与气流的共同作用。
+<div align="center" style="text-align: center;">
+  <p align="center" style="text-align: center;">
+    <img alt="Articulatory Phonetics Explorer" src="docs/logo.png" width="72" height="77" />
+  </p>
+  <h1 align="center" style="text-align: center;">Articulatory Phonetics Explorer</h1>
+  <p align="center" style="text-align: center;"><strong>看见声音，如何发生。</strong></p>
+  <p align="center" style="text-align: center;">
+    交互式调音语音学实验室。<br />
+    使用 React、TypeScript strict 和可变形 SVG 展示调音部位、方法、声带、软腭、发声态与气流的共同作用。
+  </p>
+  <p align="center" style="text-align: center;">
+    <a href="README.md">English</a> &nbsp;|&nbsp; <strong>简体中文</strong>
+  </p>
+</div>
 
 ## 界面预览
 
