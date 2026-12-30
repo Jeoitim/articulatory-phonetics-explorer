@@ -3,6 +3,7 @@ import type { Pose } from '../domain/phonetics';
 import { mixPose } from './geometry';
 import { ease } from './animation';
 import { gestureAt, trackFor } from './gestures';
+import type { Locale } from '../i18n/locale';
 
 // A single source of playback time for SVG, waveform, seeking and speed changes.
 let current: HTMLMediaElement | undefined;
@@ -10,7 +11,11 @@ export function focusMedia(element?: HTMLMediaElement) {
   if (current !== element) current?.pause();
   current = element;
 }
-export function useMediaClock(element: HTMLAudioElement | null, path: string) {
+export function useMediaClock(
+  element: HTMLAudioElement | null,
+  path: string,
+  locale: Locale = 'en',
+) {
   const [reading, setReading] = useState({
     media: null as HTMLAudioElement | null,
     time: 0,
@@ -82,6 +87,7 @@ export function useMediaClock(element: HTMLAudioElement | null, path: string) {
       ? gestureAt(
           track,
           reduced && reading.playing ? Math.floor(fraction * 6) / 6 : fraction,
+          locale,
         )
       : undefined;
   return {

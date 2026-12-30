@@ -1,7 +1,7 @@
 'use client';
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- SVG control circles are two-dimensional sliders with keyboard handlers; HTML inputs cannot occupy an SVG path layer. */
 import { airflowPath } from '../../engine/airflow';
-import { airstreamLabels } from '../../data/non-pulmonic';
+import { airstreamLabel } from '../../data/labels';
 import { useId, useRef, useState } from 'react';
 import type { PointerEvent, KeyboardEvent, MouseEvent } from 'react';
 import type {
@@ -14,7 +14,7 @@ import type {
 import {
   tonguePath,
   tongueKeys,
-  tongueLabels,
+  tongueLabelsFor,
   zones,
   constrain,
   surface,
@@ -32,6 +32,166 @@ import {
 import { anatomyPaths as paths } from '../../data/anatomy-paths';
 import { articulationContact } from '../../engine/contact';
 import { laryngealGeometry } from '../../engine/laryngeal';
+import { useLocale } from '../../i18n/use-locale';
+import type { Locale } from '../../i18n/locale';
+
+export type AnatomyPart =
+  | 'nasal-cavity'
+  | 'oral-cavity'
+  | 'pharyngeal-cavity'
+  | 'craniofacial'
+  | 'nasal-conchae'
+  | 'hard-palate'
+  | 'upper-incisor'
+  | 'velum'
+  | 'mandible'
+  | 'lower-incisor'
+  | 'lower-lip'
+  | 'pre-epiglottic'
+  | 'epiglottis'
+  | 'tongue'
+  | 'aryepiglottic'
+  | 'hyoid'
+  | 'larynx'
+  | 'glottis'
+  | 'upper-lip'
+  | 'jaw-control'
+  | 'lower-lip-control'
+  | TongueKey;
+
+const anatomyLabelMap: Record<AnatomyPart, { en: string; bi: string; zh: string }> = {
+  'nasal-cavity': {
+    en: 'Nasal cavity',
+    bi: '鼻腔 · Nasal cavity',
+    zh: '鼻腔',
+  },
+  'oral-cavity': {
+    en: 'Oral cavity',
+    bi: '口腔 · Oral cavity',
+    zh: '口腔',
+  },
+  'pharyngeal-cavity': {
+    en: 'Pharyngeal cavity',
+    bi: '咽腔 · Pharyngeal cavity',
+    zh: '咽腔',
+  },
+  craniofacial: {
+    en: 'Craniofacial tissue / posterior pharyngeal wall',
+    bi: '颅面组织与咽后壁 · Craniofacial tissue / posterior pharyngeal wall',
+    zh: '颅面组织与咽后壁',
+  },
+  'nasal-conchae': {
+    en: 'Nasal cavity / conchae',
+    bi: '鼻腔与鼻甲 · Nasal cavity / conchae',
+    zh: '鼻腔与鼻甲',
+  },
+  'hard-palate': {
+    en: 'Maxilla / hard palate / alveolar ridge',
+    bi: '上颌、硬腭与齿龈 · Maxilla / hard palate / alveolar ridge',
+    zh: '上颌、硬腭与齿龈',
+  },
+  'upper-incisor': {
+    en: 'Upper incisor',
+    bi: '上门齿 · Upper incisor',
+    zh: '上门齿',
+  },
+  velum: {
+    en: 'Velum / uvula',
+    bi: '软腭与小舌 · Velum / uvula',
+    zh: '软腭与小舌',
+  },
+  mandible: {
+    en: 'Mandible / floor of mouth',
+    bi: '下颌与口底 · Mandible / floor of mouth',
+    zh: '下颌与口底',
+  },
+  'lower-incisor': {
+    en: 'Lower incisor',
+    bi: '下门齿 · Lower incisor',
+    zh: '下门齿',
+  },
+  'lower-lip': {
+    en: 'Lower lip',
+    bi: '下唇 · Lower lip',
+    zh: '下唇',
+  },
+  'pre-epiglottic': {
+    en: 'Pre-epiglottic tissue',
+    bi: '会厌前间隙与附着组织 · Pre-epiglottic tissue',
+    zh: '会厌前间隙与附着组织',
+  },
+  epiglottis: {
+    en: 'Epiglottis',
+    bi: '会厌 · Epiglottis',
+    zh: '会厌',
+  },
+  tongue: {
+    en: 'Tongue (intrinsic & extrinsic muscle deformation)',
+    bi: '舌体：内在肌与外在肌协同形变 · Tongue',
+    zh: '舌体：内在肌与外在肌协同形变',
+  },
+  aryepiglottic: {
+    en: 'Aryepiglottic region (lateral projection)',
+    bi: '杓会厌区 · Aryepiglottic region（侧向结构投影）',
+    zh: '杓会厌区（侧向结构投影）',
+  },
+  hyoid: {
+    en: 'Hyoid bone',
+    bi: '舌骨 · Hyoid bone',
+    zh: '舌骨',
+  },
+  larynx: {
+    en: 'Larynx',
+    bi: '喉部 · Larynx',
+    zh: '喉部',
+  },
+  glottis: {
+    en: 'Glottis',
+    bi: '声门 · Glottis',
+    zh: '声门',
+  },
+  'upper-lip': {
+    en: 'Upper lip',
+    bi: '上唇 · Upper lip',
+    zh: '上唇',
+  },
+  'jaw-control': {
+    en: 'Jaw opening',
+    bi: '下颌开度 · Jaw opening',
+    zh: '下颌开度',
+  },
+  'lower-lip-control': {
+    en: 'Lower lip closure',
+    bi: '下唇闭合度 · Lower lip closure',
+    zh: '下唇闭合度',
+  },
+  tip: {
+    en: 'Apex (tongue tip)',
+    bi: '舌尖前端 · Apex',
+    zh: '舌尖前端',
+  },
+  blade: {
+    en: 'Blade (lamina)',
+    bi: '舌叶（舌尖后方）· Lamina',
+    zh: '舌叶（舌尖后方）',
+  },
+  front: {
+    en: 'Front (predorsum)',
+    bi: '舌面前部 · Predorsum',
+    zh: '舌面前部',
+  },
+  dorsum: {
+    en: 'Dorsum (back)',
+    bi: '舌面后部（舌背）· Dorsum',
+    zh: '舌面后部（舌背）',
+  },
+  root: {
+    en: 'Root (radix)',
+    bi: '舌根 · Radix',
+    zh: '舌根',
+  },
+};
+
 export interface Display {
   labels: boolean;
   zones: boolean;
@@ -51,7 +211,8 @@ interface Props {
   lateral?: boolean;
   animated?: boolean;
   highlightContact?: boolean;
-  onAnatomyClick?: (name: string) => void;
+  locale?: Locale;
+  onAnatomyClick?: (name: string, part?: AnatomyPart) => void;
 }
 
 type TractControl = TongueKey | 'jaw' | 'lowerLip';
@@ -74,50 +235,60 @@ export function VocalTract({
   lateral = false,
   animated = true,
   highlightContact = false,
+  locale: localeOverride,
   onAnatomyClick,
 }: Props) {
+  const activeLocale = useLocale();
+  const locale = localeOverride ?? activeLocale;
+  const en = locale === 'en';
+  const tongueLabels = tongueLabelsFor(locale);
+  const labelFor = (part: AnatomyPart) => anatomyLabelMap[part][locale];
   const id = useId().replaceAll(':', ''),
     ref = useRef<SVGSVGElement>(null),
-    [hover, setHover] = useState(''),
-    [locked, setLocked] = useState('');
+    [hover, setHover] = useState<AnatomyPart | null>(null),
+    [locked, setLocked] = useState<AnatomyPart | null>(null);
   const drag = useRef<DragState | null>(null);
   const clampValue = (value: number) => Math.max(0, Math.min(1, value));
-  const label = locked || hover;
-  const contact = articulationContact(pose, place);
+  const activePart = locked ?? hover;
+  const label = activePart ? labelFor(activePart) : '';
+  const contact = articulationContact(pose, place, undefined, undefined, locale);
   const laryngeal = laryngealGeometry(pose);
   const selectedPlace = place === 'retroflex' ? 'postalveolar' : place;
-  const lipTargetContact = contact.passive === '上唇';
+  const lipTargetContact = contact.passiveKey === 'upper-lip';
   const activePoint = contact.key ? pose.tongue[contact.key] : null;
   const upperLipPoint = upperLipTarget;
-  const passivePoint =
-    contact.passive === '上唇'
-      ? upperLipPoint
-      : zones.find(
-          (z) => z.place === (place === 'retroflex' ? 'postalveolar' : place),
-        )?.point;
-  const meta = (name: string) => ({
-    'data-anatomy-label': name,
-    pointerEvents: 'visiblePainted' as const,
-    role: 'button' as const,
-    tabIndex: 0,
-    'aria-label': name,
-    'aria-pressed': locked === name,
-    onFocus: () => setHover(name),
-    onBlur: () => setHover(''),
-    onClick: (e: MouseEvent<SVGElement>) => {
-      e.stopPropagation();
-      setLocked(locked === name ? '' : name);
-      onAnatomyClick?.(name);
-    },
-    onKeyDown: (e: KeyboardEvent<SVGElement>) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
+  const passivePoint = lipTargetContact
+    ? upperLipPoint
+    : zones.find(
+        (z) => z.place === (place === 'retroflex' ? 'postalveolar' : place),
+      )?.point;
+  const meta = (part: AnatomyPart) => {
+    const name = labelFor(part);
+    return {
+      'data-anatomy-part': part,
+      'data-anatomy-label': name,
+      pointerEvents: 'visiblePainted' as const,
+      role: 'button' as const,
+      tabIndex: 0,
+      'aria-label': name,
+      'aria-pressed': locked === part,
+      onFocus: () => setHover(part),
+      onBlur: () => setHover(null),
+      onClick: (e: MouseEvent<SVGElement>) => {
         e.stopPropagation();
-        setLocked(locked === name ? '' : name);
-        onAnatomyClick?.(name);
-      }
-    },
-  });
+        setLocked(locked === part ? null : part);
+        onAnatomyClick?.(name, part);
+      },
+      onKeyDown: (e: KeyboardEvent<SVGElement>) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          setLocked(locked === part ? null : part);
+          onAnatomyClick?.(name, part);
+        }
+      },
+    };
+  };
   function position(e: PointerEvent<SVGElement>) {
     const m = ref.current?.getScreenCTM();
     if (!m) return { x: 0, y: 0 };
@@ -176,10 +347,10 @@ export function VocalTract({
     };
     setHover(
       key === 'jaw'
-        ? '下颌开度 · Jaw opening'
+        ? 'jaw-control'
         : key === 'lowerLip'
-          ? '下唇闭合度 · Lower lip closure'
-          : tongueLabels[key],
+          ? 'lower-lip-control'
+          : key,
     );
   }
   function moveDrag(e: PointerEvent<SVGElement>, key: TractControl) {
@@ -245,7 +416,7 @@ export function VocalTract({
   }
   function endDrag() {
     drag.current = null;
-    setHover('');
+    setHover(null);
   }
   function nudge(key: TractControl, delta: Point) {
     if (!onEdit) return;
@@ -285,17 +456,22 @@ export function VocalTract({
         viewBox="-35 -18 890 1058"
         className="tract"
         data-interactive={display.points && onEdit ? 'true' : undefined}
-        aria-label="依照教材参考图分层的发音器官矢状面，面向左侧"
+        aria-label={
+          en
+            ? 'Layered sagittal vocal tract diagram facing left'
+            : '依照教材参考图分层的发音器官矢状面，面向左侧'
+        }
         onPointerMove={(e) => {
           if (drag.current) return;
           const target = e.target as Element;
-          setHover(
-            target
-              .closest('[data-anatomy-label]')
-              ?.getAttribute('data-anatomy-label') || '',
-          );
+          const part = target
+            .closest('[data-anatomy-part]')
+            ?.getAttribute('data-anatomy-part') as AnatomyPart | null;
+          setHover(part ?? null);
         }}
-        onPointerLeave={() => setHover('')}
+        onPointerLeave={() => {
+          if (!drag.current) setHover(null);
+        }}
       >
         <defs>
           <linearGradient id={id + 'tissue'} x1="0" y1="0" x2="1" y2="1">
@@ -365,27 +541,25 @@ export function VocalTract({
           {/* Cavity hit regions are beneath the anatomy: tissue, teeth and
               the moving tongue occlude them through normal SVG hit testing. */}
           <path
-            {...meta('鼻腔 · Nasal cavity')}
+            {...meta('nasal-cavity')}
             d="M 71 230 Q 83 154 171 62 Q 255 12 364 19 Q 465 54 535 66 Q 543 120 526 180 Q 534 220 605 249 L 610 327 Q 360 324 217 275 L 110 254 Z"
             fill="transparent"
             stroke="none"
           />
           <path
-            {...meta('口腔 · Oral cavity')}
+            {...meta('oral-cavity')}
             d={oralCavity}
             fill="transparent"
             stroke="none"
           />
           <path
-            {...meta('咽腔 · Pharyngeal cavity')}
+            {...meta('pharyngeal-cavity')}
             d="M 610 260 Q 674 280 674 343 L 667 469 C 671 577 706 683 743 785 L 750 890 L 757 932 L 637 976 L 600 910 L 568 828 L 610 740 Z"
             fill="transparent"
             stroke="none"
           />
           <path
-            {...meta(
-              '颅面组织与咽后壁 · Craniofacial tissue / posterior pharyngeal wall',
-            )}
+            {...meta('craniofacial')}
             d={paths.head}
             fill={'url(#' + id + 'tissue)'}
           />
@@ -410,7 +584,7 @@ export function VocalTract({
             strokeWidth="8"
           />
           <g
-            {...meta('鼻腔与鼻甲 · Nasal cavity / conchae')}
+            {...meta('nasal-conchae')}
             fill="none"
             stroke="light-dark(#c6aa96, #947a65)"
             strokeWidth="5"
@@ -421,9 +595,7 @@ export function VocalTract({
             <path d="M329 71 Q385 71 414 95" strokeWidth="3" />
           </g>
           <path
-            {...meta(
-              '上颌、硬腭与齿龈 · Maxilla / hard palate / alveolar ridge',
-            )}
+            {...meta('hard-palate')}
             d={paths.palate}
             fill={'url(#' + id + 'tissue)'}
           />
@@ -439,7 +611,7 @@ export function VocalTract({
             stroke="none"
           />
           <path
-            {...meta('上门齿 · Upper incisor')}
+            {...meta('upper-incisor')}
             d={paths.upperTooth}
             fill="light-dark(#fffdf6, #d0c7b4)"
             stroke="light-dark(#a99e8c, #9f9179)"
@@ -452,7 +624,7 @@ export function VocalTract({
             strokeWidth="2"
           />
           <path
-            {...meta('软腭与小舌 · Velum / uvula')}
+            {...meta('velum')}
             d={velum
               .replace(
                 '614 439',
@@ -470,7 +642,7 @@ export function VocalTract({
             stroke="light-dark(#ecc5b1, #ceaa90)"
             strokeWidth="3"
           />
-          <g {...meta('下颌与口底 · Mandible / floor of mouth')}>
+          <g {...meta('mandible')}>
             <path
               d={jawPath(paths.floor, pose.jaw)}
               fill={'url(#' + id + 'tissue)'}
@@ -492,13 +664,13 @@ export function VocalTract({
               stroke="none"
             />
             <path
-              {...meta('下门齿 · Lower incisor')}
+              {...meta('lower-incisor')}
               d={jawPath(paths.lowerTooth, pose.jaw)}
               fill="light-dark(#fffdf6, #d0c7b4)"
               stroke="light-dark(#a99e8c, #9f9179)"
             />
             <path
-              {...meta('下唇 · Lower lip')}
+              {...meta('lower-lip')}
               d={
                 'M ' +
                 (lipBase.x - 8) +
@@ -534,19 +706,19 @@ export function VocalTract({
             />
           </g>
           <path
-            {...meta('会厌前间隙与附着组织 · Pre-epiglottic tissue')}
+            {...meta('pre-epiglottic')}
             d={laryngeal.preEpiglotticPath}
             fill="light-dark(#e8d5b6, #83755e)"
             stroke="light-dark(#ab9076, #b99a79)"
           />
           <path
-            {...meta('会厌 · Epiglottis')}
+            {...meta('epiglottis')}
             d={laryngeal.epiglottisPath}
             fill="light-dark(#d9b99d, #95816a)"
             stroke="light-dark(#ab9076, #b99a79)"
           />
           <path
-            {...meta('舌体：内在肌与外在肌协同形变 · Tongue')}
+            {...meta('tongue')}
             d={tonguePath(pose)}
             fill={'url(#' + id + 'muscle)'}
             stroke="light-dark(#a2665e, #ce9686)"
@@ -608,13 +780,13 @@ export function VocalTract({
             />
           )}
           <path
-            {...meta('杓会厌区 · Aryepiglottic region（侧向结构投影）')}
+            {...meta('aryepiglottic')}
             d={laryngeal.foldPath}
             fill="light-dark(#d59b8a, #a87967)"
             stroke="light-dark(#a87869, #c1967e)"
           />
           <path
-            {...meta('舌骨 · Hyoid bone')}
+            {...meta('hyoid')}
             transform={`translate(${laryngeal.offsetX} ${laryngeal.offsetY})`}
             d="M514 838 Q533 827 555 835 L563 844 Q542 854 521 849 Z"
             fill="light-dark(#f3e6d0, #afa186)"
@@ -622,12 +794,12 @@ export function VocalTract({
           />
           <g transform={`translate(0 ${laryngeal.offsetY})`}>
             <path
-              {...meta('喉部 · Larynx')}
+              {...meta('larynx')}
               d={paths.posteriorLarynx}
               fill="light-dark(#dfbaa5, #816452)"
             />
             <path
-              {...meta('声门 · Glottis')}
+              {...meta('glottis')}
               d={paths.glottis}
               fill={
                 pose.glottis < 0.05
@@ -655,14 +827,20 @@ export function VocalTract({
             fontSize="19"
           >
             <text
-              x={airstream === 'click' ? 480 : 600}
+              x={airstream === 'click' ? 450 : 580}
               y={airstream === 'click' ? 315 : 890}
             >
               {airstream === 'click'
-                ? '后部闭塞'
+                ? en
+                  ? 'Posterior closure'
+                  : '后部闭塞'
                 : airstream === 'ejective'
-                  ? '↑ 喉部上升'
-                  : '↓ 喉部下降'}
+                  ? en
+                    ? '↑ Larynx raises'
+                    : '↑ 喉部上升'
+                  : en
+                    ? '↓ Larynx lowers'
+                    : '↓ 喉部下降'}
             </text>
           </g>
         )}
@@ -725,7 +903,11 @@ export function VocalTract({
           <g
             className="articulation-highlight"
             pointerEvents="none"
-            aria-label={`${contact.active}接近${contact.passive}`}
+            aria-label={
+              en
+                ? `${contact.active} approaching ${contact.passive}`
+                : `${contact.active}接近${contact.passive}`
+            }
           >
             <path
               d={`M${highlightActivePoint.x} ${highlightActivePoint.y} L${highlightPassivePoint.x} ${highlightPassivePoint.y}`}
@@ -794,7 +976,7 @@ export function VocalTract({
           <g
             className="anatomy-callouts"
             pointerEvents="none"
-            fontSize="20"
+            fontSize={en ? '18' : '20'}
             fontFamily="Segoe UI,Microsoft YaHei,sans-serif"
             fill="light-dark(#817568, #dacbb5)"
             stroke="light-dark(#afa38d, #ad9e87)"
@@ -805,35 +987,37 @@ export function VocalTract({
               fill="none"
             />
             <text x="385" y="133" stroke="none">
-              鼻腔
+              {en ? 'Nasal cavity' : '鼻腔'}
             </text>
             <text x="399" y="271" stroke="none">
-              硬腭
+              {en ? 'Hard palate' : '硬腭'}
             </text>
             <text x="716" y="334" stroke="none">
-              软腭
+              {en ? 'Velum' : '软腭'}
             </text>
             <text x="272" y="711" stroke="none">
-              舌体
+              {en ? 'Tongue' : '舌体'}
             </text>
             <text x="746" y="605" stroke="none">
-              咽腔
+              {en ? 'Pharynx' : '咽腔'}
             </text>
             <path
               d={`M${laryngeal.label.x} ${laryngeal.label.y}L650 748H710`}
               fill="none"
             />
             <text x="651" y="739" stroke="none">
-              会厌
+              {en ? 'Epiglottis' : '会厌'}
             </text>
             <text
-              x={airstream === 'pulmonic-egressive' ? 648 : 400}
+              x={airstream === 'pulmonic-egressive' ? (en ? 590 : 648) : 380}
               y="1025"
               stroke="none"
             >
               {airstream === 'pulmonic-egressive'
-                ? '↑ 肺部呼气'
-                : airstreamLabels[airstream]}
+                ? en
+                  ? '↑ Pulmonic egressive'
+                  : '↑ 肺部呼气'
+                : airstreamLabel(airstream, locale)}
             </text>
           </g>
         )}
@@ -844,15 +1028,15 @@ export function VocalTract({
               key={key}
               role="slider"
               aria-label={tongueLabels[key]}
+              data-anatomy-part={key}
               data-anatomy-label={tongueLabels[key]}
               aria-valuemin={100}
               aria-valuemax={720}
               aria-valuenow={Math.round(pose.tongue[key].x)}
               aria-valuetext={
-                '横向 ' +
-                Math.round(pose.tongue[key].x) +
-                '，纵向 ' +
-                Math.round(pose.tongue[key].y)
+                en
+                  ? `X ${Math.round(pose.tongue[key].x)}, Y ${Math.round(pose.tongue[key].y)}`
+                  : `横向 ${Math.round(pose.tongue[key].x)}，纵向 ${Math.round(pose.tongue[key].y)}`
               }
               tabIndex={0}
               className="tongue-control"
@@ -867,8 +1051,8 @@ export function VocalTract({
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
               onLostPointerCapture={endDrag}
-              onFocus={() => setHover(tongueLabels[key])}
-              onBlur={() => setHover('')}
+              onFocus={() => setHover(key)}
+              onBlur={() => setHover(null)}
               onKeyDown={(e) => {
                 const ds: Record<string, number[]> = {
                   ArrowLeft: [-5, 0],
@@ -883,19 +1067,29 @@ export function VocalTract({
                 }
               }}
             >
-              <title>{tongueLabels[key] + ' · 拖动时其余舌体随之联动'}</title>
+              <title>
+                {tongueLabels[key] +
+                  (en
+                    ? ' · Dragging moves coupled tongue regions'
+                    : ' · 拖动时其余舌体随之联动')}
+              </title>
             </circle>
           ))}
         {display.points && onEdit && (
           <g className="organ-controls">
             <circle
               role="slider"
-              aria-label="下唇闭合度 · Lower lip closure"
-              data-anatomy-label="下唇闭合度 · Lower lip closure"
+              aria-label={labelFor('lower-lip-control')}
+              data-anatomy-part="lower-lip-control"
+              data-anatomy-label={labelFor('lower-lip-control')}
               aria-valuemin={0}
               aria-valuemax={1}
               aria-valuenow={pose.lowerLip}
-              aria-valuetext={`下唇闭合度 ${Math.round(pose.lowerLip * 100)}%`}
+              aria-valuetext={
+                en
+                  ? `Lower lip closure ${Math.round(pose.lowerLip * 100)}%`
+                  : `下唇闭合度 ${Math.round(pose.lowerLip * 100)}%`
+              }
               tabIndex={0}
               className="organ-control active-control"
               cx={lip.x}
@@ -906,8 +1100,8 @@ export function VocalTract({
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
               onLostPointerCapture={endDrag}
-              onFocus={() => setHover('下唇闭合度 · Lower lip closure')}
-              onBlur={() => setHover('')}
+              onFocus={() => setHover('lower-lip-control')}
+              onBlur={() => setHover(null)}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                   e.preventDefault();
@@ -918,16 +1112,21 @@ export function VocalTract({
                 }
               }}
             >
-              <title>下唇闭合度 · Lower lip closure</title>
+              <title>{labelFor('lower-lip-control')}</title>
             </circle>
             <circle
               role="slider"
-              aria-label="下颌开度 · Jaw opening"
-              data-anatomy-label="下颌开度 · Jaw opening"
+              aria-label={labelFor('jaw-control')}
+              data-anatomy-part="jaw-control"
+              data-anatomy-label={labelFor('jaw-control')}
               aria-valuemin={0}
               aria-valuemax={1}
               aria-valuenow={pose.jaw}
-              aria-valuetext={`下颌开度 ${Math.round(pose.jaw * 100)}%`}
+              aria-valuetext={
+                en
+                  ? `Jaw opening ${Math.round(pose.jaw * 100)}%`
+                  : `下颌开度 ${Math.round(pose.jaw * 100)}%`
+              }
               tabIndex={0}
               className="organ-control active-control"
               cx={jawControl.x}
@@ -938,8 +1137,8 @@ export function VocalTract({
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
               onLostPointerCapture={endDrag}
-              onFocus={() => setHover('下颌开度 · Jaw opening')}
-              onBlur={() => setHover('')}
+              onFocus={() => setHover('jaw-control')}
+              onBlur={() => setHover(null)}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                   e.preventDefault();
@@ -950,10 +1149,10 @@ export function VocalTract({
                 }
               }}
             >
-              <title>下颌开度 · Jaw opening</title>
+              <title>{labelFor('jaw-control')}</title>
             </circle>
             <circle
-              {...meta('上唇 · Upper lip')}
+              {...meta('upper-lip')}
               className="organ-control passive-control"
               cx={upperLipPoint.x}
               cy={upperLipPoint.y}
@@ -964,7 +1163,7 @@ export function VocalTract({
               strokeDasharray="4 4"
             />
             <circle
-              {...meta('上门齿 · Upper incisor')}
+              {...meta('upper-incisor')}
               className="organ-control passive-control"
               cx={upperIncisorPoint.x}
               cy={upperIncisorPoint.y}
@@ -981,13 +1180,23 @@ export function VocalTract({
         <div className="tract-label" style={{ pointerEvents: 'none' }}>
           {label}
           <span>
-            {locked ? '点击或按 Enter 解锁' : '点击或按 Enter 固定标签'}
+            {locked
+              ? en
+                ? 'Click or press Enter to unlock'
+                : '点击或按 Enter 解锁'
+              : en
+                ? 'Click or press Enter to pin label'
+                : '点击或按 Enter 固定标签'}
           </span>
         </div>
       )}
       {lateral && (
         <div className="lateral-note">
-          侧向气流 · Lateral airflow；俯视图可查看左右通道
+          {en
+            ? 'Lateral airflow · check top view for left/right channels'
+            : locale === 'zh'
+              ? '侧向气流；俯视图可查看左右通道'
+              : '侧向气流 · Lateral airflow；俯视图可查看左右通道'}
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { ipaReferenceAudio } from './ipa-reference-audio';
+import { termParts, type Locale } from '../i18n/locale';
 export const markEnglish: Record<string, string> = {
   清化: 'Voiceless',
   浊化: 'Voiced',
@@ -135,6 +136,84 @@ export const markExplanations: Record<string, string> = {
   整体上升: '表示较长语调单位的整体上升趋势。这个箭头概括语调走势，不规定每个音节的词汇声调。',
   整体下降: '表示较长语调单位的整体下降趋势。即使整体下降，局部音节仍可以有升调或保持自身的词汇声调。',
 };
+
+export const markExplanationsEn: Record<string, string> = {
+  清化: 'Vocal fold vibration weakens or stops while the oral articulation stays as marked by the base symbol. Nasals can also be devoiced: compare [n] and [n̥], where the nasal port stays open. Letters with descenders may place the ring above, as in [ŋ̊].',
+  浊化: 'Marks vocal fold vibration on a posture ordinarily written as voiceless. Voicing and aspiration are separate dimensions; voicing does not mean greater articulatory force.',
+  送气: 'Adds an audible puff of breath after release. Comparing [t] and [tʰ] focuses on the airflow between release and the following vowel; superscript h after voiced consonants can also indicate breathy release.',
+  气声性: 'Vocal fold vibration accompanied by substantial air leakage, giving a breathy quality. It describes phonation on a consonant or vowel rather than inserting a separate [h].',
+  嘎裂声性: 'Glottal vibration that is typically low-frequency or irregular, sometimes heard as discrete pulses. It is a phonation type and cannot be diagnosed from tongue position or low tone alone.',
+  鼻化: 'Lowers the velum so oral and nasal cavities resonate together. [ẽ] keeps the oral vowel channel open, unlike a nasal stop [n] with full oral closure.',
+  更圆: 'Increases lip rounding relative to the base symbol. Rounding may involve drawing the corners inward and lip protrusion; the diacritic indicates a relative shift rather than one fixed lip shape.',
+  略展: 'Reduces lip rounding relative to the base symbol, as in [ɔ̜]. It need not indicate complete unrounding or require the tongue position to shift.',
+  偏前: 'Shifts the articulation forward relative to the base symbol. For vowels this mainly concerns frontness rather than raising.',
+  偏后: 'Shifts the articulation backward relative to the base symbol. For vowels it can overlap with centralization, though retraction alone does not specify a central target.',
+  央化: 'Moves a vowel horizontally toward the central region without requiring a shift to mid height. An open central unrounded vowel may be written [ä] or [ɑ̈]; [ɐ̞] emphasizes lowering from near-open, and [ᴀ] is used in Chinese linguistics.',
+  中央化: 'Shifts a vowel toward the center of vowel space, potentially changing both height and backness. Distinct from horizontal centralization [◌̈], e.g. [e̽] moves closer to mid-central.',
+  偏高: 'Indicates a higher, closer vowel than the base symbol. On consonants it indicates tighter constriction, e.g. approximant [ɹ] raised toward fricative [ɹ̝].',
+  偏低: 'Indicates a lower, more open vowel than the base symbol. On consonants it indicates reduced constriction, e.g. [β̞] for a bilabial approximant; [ɐ̞] may transcribe an open central vowel.',
+  舌根偏前: 'Marks an advanced tongue root, typically widening the pharyngeal cavity. Tongue-root movement is distinct from tongue-body frontness and is not interchangeable with [◌̟].',
+  舌根偏后: 'Marks a retracted tongue root, typically narrowing the pharynx. It describes tongue-root posture rather than back vowels in general or full pharyngealization.',
+  齿化: 'Shifts tongue contact or constriction to the teeth, as in [t̪ d̪]. Bare IPA [t d] cover dental or alveolar places; the diacritic resolves ambiguity in narrow transcription.',
+  舌尖性: 'Identifies the tongue tip (apex) as the active articulator, answering which part of the tongue moves rather than which passive region it approaches.',
+  舌叶性: 'Identifies the tongue blade (lamina) behind the tip as the active articulator. Laminal and apical consonants can share a passive place while differing in contact area and tongue shape.',
+  舌唇: 'Forms contact or constriction between the tongue tip/blade and the upper lip, as in [t̼]. Do not confuse with labiodentals where the lower lip approaches the upper teeth.',
+  唇化: 'Adds lip rounding alongside the primary articulation, e.g. [tʷ] retains alveolar closure. It usually denotes simultaneous secondary articulation rather than a sequence [t]+[w].',
+  腭化: 'Raises the front of the tongue toward the hard palate alongside the primary articulation, as in [tʲ]. Distinct from a primary palatal stop [c].',
+  软腭化: 'Raises the tongue dorsum toward the velum alongside the primary articulation, as in [tˠ]. The primary constriction remains and is not replaced by [k].',
+  咽化: 'Adds pharyngeal constriction alongside the primary articulation, as in [tˤ]. Pharyngeal and laryngeal involvement varies across languages; a 2D slice shows only part of it.',
+  软腭化或咽化: 'A tilde through a letter indicates velarization or pharyngealization, famously in dark l [ɫ]. The symbol alone does not disambiguate which mechanism dominates.',
+  成音节: 'Marks a sound serving as the syllable nucleus, e.g. [n̩]. Consonants can be syllabic without turning into cardinal vowels.',
+  不成音节: 'Marks a vowel-like element that does not form its own syllable nucleus, such as [e̯] in a diphthong. This concerns syllable organization rather than tongue height.',
+  'r 音色': 'Indicates rhotic (r-colored) quality, as in [ə˞] (also written [ɚ]). Both retroflexed tips and bunched tongues can produce r-coloring, so the symbol does not specify one unique shape.',
+  鼻除阻: 'Releases an oral stop by lowering the velum to open the nasal port, as in [dⁿ]. Distinguish this from releasing orally and then pronouncing a separate nasal.',
+  边除阻: 'Releases a closure through lateral channels, as in [dˡ]. Central contact may persist; a single midsagittal slice cannot show lateral airflow on both sides.',
+  无可听见除阻: 'Indicates no audible oral burst, as in [d̚]. The closure is still formed; it neither omits the consonant nor requires keeping closure forever.',
+  主重音: 'Placed before the syllable carrying primary stress. Stress typically blends duration, pitch, loudness, and vowel quality rather than pitch alone.',
+  次重音: 'Placed before a syllable with secondary stress. Primary and secondary stress denote relative prominence, not fixed decibel or pitch differences.',
+  长: 'Marks greater duration than a corresponding short segment in the same language or context, e.g. [eː]. It does not specify milliseconds or an exact 2:1 ratio.',
+  半长: 'Marks intermediate length between short and long, as in [eˑ]. Actual duration depends on speech rate, stress, and language.',
+  超短: 'Marks an especially brief segment, as in [ĕ]. Quality and duration are distinct dimensions; brevity does not require centralization.',
+  '小（音步）组块': 'Marks a minor prosodic phrasing boundary that clarifies rhythm and grouping. It may involve subtle lengthening or pitch cues rather than silence.',
+  '大（语调）组块': 'Marks a major intonation group boundary, higher in hierarchy than a minor break and typically aligned with a fuller intonational contour.',
+  音节间隔: 'Marks a syllable boundary, as in [ɹi.ækt]. It is an analytical transcription boundary and need not be pronounced as a pause.',
+  '连接（间隔不出现）': 'Indicates the absence of a potential break between adjacent units in connected speech, distinct from tie bars joining an affricate or double articulation.',
+  '连音符 · 塞擦音或双重调音': 'A tie bar above or below links two letters into a single articulatory unit, such as [t͡s] (closure then frication) or [k͡p] (simultaneous velar and bilabial closures).',
+  超高: 'Highest level in the five-level Chao scale, written [˥] or double acute accent. Relative to the speaker’s pitch range, not a fixed frequency.',
+  高: 'High level pitch, written [˦] or acute accent. Indicates steady height without implying extra stress.',
+  中: 'Mid level pitch, written [˧] or macron. Relative to the speaker’s range; the macron marks tone here, whereas length uses [ː].',
+  低: 'Low level pitch, written [˨] or grave accent. Low tone may co-occur with breathy or creaky phonation, which are transcribed separately.',
+  超低: 'Lowest level in the five-level scale, written [˩] or double grave accent. Marks pitch height without requiring a particular phonation type.',
+  升: 'Indicates pitch rising from low to high, e.g. [˩˥]. Tone letters specify start and end levels more explicitly than combining accents.',
+  降: 'Indicates pitch falling from high to low, e.g. [˥˩]. Pitch drops across the tone-bearing unit; tongue height does not.',
+  高升: 'Indicates a rising contour within the upper pitch range. Combining accents generalize the contour while tone letters show one concrete realization.',
+  低升: 'Indicates a rising contour within the lower pitch range. It differs from a general rise in starting level and register; exact values are language-specific.',
+  升降: 'Indicates a complex rise-then-fall contour. Three tone letters mark onset, peak, and offset; magnitude varies across languages.',
+  降阶: 'Marks downward shifting of the following pitch register. Two phonologically high syllables can have the second lower due to downstep; distinct from a falling tone inside one syllable.',
+  升阶: 'Marks upward shifting of the following pitch register between units, distinct from a rising contour inside a single syllable.',
+  整体上升: 'Marks an overall rising trend across a larger intonational phrase without overriding lexical tones on individual syllables.',
+  整体下降: 'Marks an overall falling trend across a larger intonational phrase; individual syllables may still carry rising or level lexical tones.',
+};
+
+export function markName(name: string, locale: Locale) {
+  return termParts(locale, name, markEnglish[name] ?? name);
+}
+
+export function markGroupTitle(title: string, locale: Locale) {
+  return termParts(locale, title, markGroupEnglish[title] ?? title);
+}
+
+export function markExplanation(name: string, locale: Locale): string {
+  if (locale === 'en') return markExplanationsEn[name] ?? markExplanations[name] ?? '';
+  return markExplanations[name] ?? '';
+}
+
+export function markExample(example: string, locale: Locale): string {
+  if (locale !== 'en') return example;
+  return example
+    .replaceAll('（齿龈擦音）', ' (alveolar fricative)')
+    .replaceAll('（双唇近音）', ' (bilabial approximant)');
+}
 
 export function referenceForMark(symbol: string) {
   const keys = symbol

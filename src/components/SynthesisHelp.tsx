@@ -1,3 +1,4 @@
+'use client';
 import { Popover } from '@base-ui/react/popover';
 import { CircleHelp, X } from 'lucide-react';
 import { partial, type GlottalSource } from '../engine/glottal-source';
@@ -6,14 +7,16 @@ import {
   voiceSpectrum,
   type Formants,
 } from '../engine/vowel-synth';
+import { useLocale } from '../i18n/use-locale';
 
 type Model = { f: Formants; f0: number; rate: number; source: GlottalSource };
 
 function Diagram({ f, f0, rate, source }: Model) {
+  const locale = useLocale();
+  const en = locale === 'en';
   const lines = voiceSpectrum(f0, f, rate, source);
   const response = tractResponse(f, rate);
   const envelope = Array.from({ length: 201 }, (_, i) => response(i * 25));
-  // All three panels share a frequency axis. Noise is schematic.
   const input = lines.map(
     ({ hz }) => 20 * Math.log10(partial(source, Math.round((2 * hz) / f0))),
   );
@@ -22,13 +25,20 @@ function Diagram({ f, f0, rate, source }: Model) {
   const height = (db: number, peak: number) =>
     Math.max(0, 38 + (db - peak) * 0.61);
   const peak = Math.max(...envelope);
+  const titles = en
+    ? ['Source', 'Tract filter', 'Output vowel']
+    : ['声源', '声道滤波', '输出元音'];
   return (
     <svg
       viewBox="0 0 304 249"
       role="img"
-      aria-label="声源频谱经声道滤波后，在共振峰附近得到增强。三图横轴均为零到五千赫。"
+      aria-label={
+        en
+          ? 'Source harmonics shaped by the vocal tract filter boost energy near formants. All three axes span 0 to 5 kHz.'
+          : '声源频谱经声道滤波后，在共振峰附近得到增强。三图横轴均为零到五千赫。'
+      }
     >
-      {['声源', '声道滤波', '输出元音'].map((title, i) => {
+      {titles.map((title, i) => {
         const values = i === 0 ? input : output;
         const top = Math.max(-120, ...values);
         return (
@@ -42,10 +52,14 @@ function Diagram({ f, f0, rate, source }: Model) {
                 : i === 2
                   ? '0 — 5 kHz'
                   : source.tone
-                    ? `F0 · ${f0} Hz${source.noise ? ' + 漏气' : ''}`
+                    ? `F0 · ${f0} Hz${source.noise ? (en ? ' + aspiration' : ' + 漏气') : ''}`
                     : source.noise
-                      ? '气流噪声'
-                      : '无声'}
+                      ? en
+                        ? 'Airflow noise'
+                        : '气流噪声'
+                      : en
+                        ? 'Silent'
+                        : '无声'}
             </text>
             <rect
               x="1"
@@ -109,11 +123,13 @@ function Diagram({ f, f0, rate, source }: Model) {
 }
 
 export function SynthesisHelp(props: Model) {
+  const locale = useLocale();
+  const en = locale === 'en';
   return (
     <Popover.Root>
       <Popover.Trigger
         className="synth-question"
-        aria-label="元音是怎样合成的？"
+        aria-label={en ? 'How is the vowel synthesized?' : '元音是怎样合成的？'}
       >
         <CircleHelp size={21} strokeWidth={2.25} />
       </Popover.Trigger>
@@ -127,30 +143,48 @@ export function SynthesisHelp(props: Model) {
         >
           <Popover.Popup className="synth-help">
             <div className="voice-heading">
-              <Popover.Title>元音是怎样合成的？</Popover.Title>
+              <Popover.Title>
+                {en ? 'How is the vowel synthesized?' : '元音是怎样合成的？'}
+              </Popover.Title>
               <Popover.Close
                 className="synth-question"
-                aria-label="关闭合成原理"
+                aria-label={en ? 'Close synthesis guide' : '关闭合成原理'}
               >
                 <X size={17} />
               </Popover.Close>
             </div>
             <Popover.Description>
-              保持舌位，试着从常态浊声切到气声，再切到耳语。观察哪些谱线消失了。
+              {en
+                ? 'Keep the tongue posture fixed and switch from modal to breathy to whisper. Watch which harmonic lines disappear.'
+                : '保持舌位，试着从常态浊声切到气声，再切到耳语。观察哪些谱线消失了。'}
             </Popover.Description>
             <Diagram {...props} />
             <p>
-              <strong>声门决定声源。</strong>
-              用一快一慢的开闭曲线模拟声门气流，取气流的变化率产生脉冲。F0
-              决定规则脉冲的重复频率。气声混入漏气噪声，耳语只剩噪声。
+              {en ? (
+                <>
+                  <strong>The glottis shapes the source.</strong> An asymmetric open/close airflow pulse is differentiated to excite harmonics at F0. Breathy voice adds aspiration noise; whisper uses noise alone.
+                </>
+              ) : (
+                <>
+                  <strong>声门决定声源。</strong>用一快一慢的开闭曲线模拟声门气流，取气流的变化率产生脉冲。F0 决定规则脉冲的重复频率。气声混入漏气噪声，耳语只剩噪声。
+                </>
+              )}
             </p>
             <p>
-              <strong>声道塑造音色。</strong>舌位和圆唇度改变
-              F1、F2、F3。模型再估计 F4 和 F5，补足高频共振。切换 [i] 和
-              [u]，听听第二共振峰前后移动时的差别。
+              {en ? (
+                <>
+                  <strong>The vocal tract shapes timbre.</strong> Tongue height, backness, and rounding control F1, F2, and F3, with F4 and F5 estimated above. Toggle [i] and [u] to hear F2 shift.
+                </>
+              ) : (
+                <>
+                  <strong>声道塑造音色。</strong>舌位和圆唇度改变 F1、F2、F3。模型再估计 F4 和 F5，补足高频共振。切换 [i] 和 [u]，听听第二共振峰前后移动时的差别。
+                </>
+              )}
             </p>
             <small>
-              图中各谱按稳态目标分别归一化，噪声为示意。合成语谱图显示试听时的实际变化。喉部参数用于教学近似。
+              {en
+                ? 'Each spectrum is normalized independently with schematic noise. The spectrogram reflects live output; laryngeal parameters are pedagogical approximations.'
+                : '图中各谱按稳态目标分别归一化，噪声为示意。合成语谱图显示试听时的实际变化。喉部参数用于教学近似。'}
             </small>
           </Popover.Popup>
         </Popover.Positioner>

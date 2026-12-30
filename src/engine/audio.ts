@@ -3,8 +3,69 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import type { AudioExample, VariantMark } from '../domain/phonetics';
 import { ipaAudioSource, ipaReferenceAudio } from '../data/ipa-reference-audio';
 import { ipaReferenceLocalAudio } from '../data/ipa-reference-local';
+import type { Locale } from '../i18n/locale';
 
 const audioTimeout = 8000;
+
+export type AudioStatusKey =
+  | ''
+  | 'loading-local'
+  | 'loading-example'
+  | 'paused'
+  | 'playing-online'
+  | 'playing-local'
+  | 'playing-local-context'
+  | 'ended'
+  | 'fallback-online'
+  | 'failed-both'
+  | 'failed-single'
+  | 'missing';
+
+const audioStatusText: Record<Locale, Record<AudioStatusKey, string>> = {
+  en: {
+    '': '',
+    'loading-local': 'Loading local recording…',
+    'loading-example': 'Loading example audio…',
+    paused: 'Paused',
+    'playing-online': 'Playing online fallback · Wikimedia Commons',
+    'playing-local': 'Playing example pronunciation',
+    'playing-local-context': 'Playing example pronunciation · with context',
+    ended: 'Playback finished · replay anytime',
+    'fallback-online': 'Local recording unavailable, trying online fallback…',
+    'failed-both':
+      'Local recording and online fallback unavailable; check the source page.',
+    'failed-single': 'Audio failed to load. Retry or open the source page.',
+    missing: 'No recording available for this entry. See the source page.',
+  },
+  bi: {
+    '': '',
+    'loading-local': '正在加载本地录音…',
+    'loading-example': '正在加载示例发音…',
+    paused: '已暂停',
+    'playing-online': '在线备用录音播放中 · Wikimedia Commons',
+    'playing-local': '正在播放示例发音',
+    'playing-local-context': '正在播放示例发音 · 含语音上下文',
+    ended: '示例发音结束 · 可再次播放',
+    'fallback-online': '本地录音不可用，正在尝试在线备用…',
+    'failed-both': '本地录音不可用，在线备用也未能播放；可打开来源页面。',
+    'failed-single': '录音加载失败，请重试或查看来源。',
+    missing: '该示例录音暂不可用，请查看来源页面。',
+  },
+  zh: {
+    '': '',
+    'loading-local': '正在加载本地录音…',
+    'loading-example': '正在加载示例发音…',
+    paused: '已暂停',
+    'playing-online': '在线备用录音播放中 · 维基共享资源',
+    'playing-local': '正在播放示例发音',
+    'playing-local-context': '正在播放示例发音 · 含语音上下文',
+    ended: '示例发音结束 · 可再次播放',
+    'fallback-online': '本地录音不可用，正在尝试在线备用…',
+    'failed-both': '本地录音不可用，在线备用也未能播放；可打开来源页面。',
+    'failed-single': '录音加载失败，请重试或查看来源。',
+    missing: '该示例录音暂不可用，请查看来源页面。',
+  },
+};
 
 /** 在根路径和 GitHub Pages 项目子路径下解析公共资源。 */
 export function resolveAudioUrl(path: string, base?: string) {
@@ -73,15 +134,18 @@ export function variantAudioFor(
   };
 }
 
-export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
+export function useAudio(
+  initialManifest: Record<string, AudioExample> = {},
+  locale: Locale = 'en',
+) {
   const [manifest, setManifest] =
     useState<Record<string, AudioExample>>(initialManifest);
-  const [status, setStatus] = useState('');
+  const [statusKey, setStatusKey] = useState<AudioStatusKey>('');
   const [source, setSource] = useState<{
     element: HTMLAudioElement;
     path: string;
   } | null>(null);
-  const clock = useMediaClock(source?.element ?? null, source?.path ?? '');
+  const clock = useMediaClock(source?.element ?? null, source?.path ?? '', locale);
   const player = useRef<HTMLAudioElement | null>(null);
   const request = useRef(0);
   const release = useCallback(() => {
@@ -105,7 +169,7 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
     request.current++;
     player.current?.pause();
     setSource(null);
-    setStatus('');
+    setStatusKey('');
   }
   async function playAudio(item: AudioExample) {
     stop();
@@ -116,7 +180,7 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
       (url, index, all): url is string =>
         Boolean(url) && all.indexOf(url) === index,
     );
-    setStatus(sources.length > 1 ? '正在加载本地录音…' : '正在加载示例发音…');
+    setStatusKey(sources.length > 1 ? 'loading-local' : 'loading-example');
 
     for (const [index, url] of sources.entries()) {
       if (request.current !== token) return;
@@ -145,15 +209,11 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
           setSource({ element: candidate, path: item.audioUrl });
           candidate.onpause = () => {
             if (request.current === token && !candidate.ended)
-              setStatus('已暂停');
+              setStatusKey('paused');
           };
           candidate.onplaying = () => {
             if (request.current === token)
-              setStatus(
-                index
-                  ? '在线备用录音播放中 · Wikimedia Commons'
-                  : '正在播放示例发音',
-              );
+              setStatusKey(index ? 'playing-online' : 'playing-local');
           };
           void candidate
             .play()
@@ -165,36 +225,28 @@ export function useAudio(initialManifest: Record<string, AudioExample> = {}) {
           return;
         }
         audio.onended = () => {
-          if (request.current === token) setStatus('示例发音结束 · 可再次播放');
+          if (request.current === token) setStatusKey('ended');
         };
-        setStatus(
-          index === 0
-            ? '正在播放示例发音 · 含语音上下文'
-            : '在线备用录音播放中 · Wikimedia Commons',
-        );
+        setStatusKey(index === 0 ? 'playing-local-context' : 'playing-online');
         return;
       } catch {
         if (request.current !== token) return;
-        if (index + 1 < sources.length)
-          setStatus('本地录音不可用，正在尝试在线备用…');
+        if (index + 1 < sources.length) setStatusKey('fallback-online');
       }
     }
     if (request.current === token) setSource(null);
     if (request.current === token)
-      setStatus(
-        sources.length > 1
-          ? '本地录音不可用，在线备用也未能播放；可打开来源页面。'
-          : '录音加载失败，请重试或查看来源。',
-      );
+      setStatusKey(sources.length > 1 ? 'failed-both' : 'failed-single');
   }
   async function play(symbol: string) {
     const item = manifest[symbol];
     if (!item) {
       stop();
-      setStatus('该示例录音暂不可用，请查看来源页面。');
+      setStatusKey('missing');
       return;
     }
     return playAudio(item);
   }
+  const status = audioStatusText[locale][statusKey];
   return { play, playAudio, stop, status, manifest, clock };
 }

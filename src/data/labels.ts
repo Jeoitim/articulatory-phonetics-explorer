@@ -1,4 +1,11 @@
-import type { Place, Manner, VariantMark } from '../domain/phonetics';
+import type {
+  Airstream,
+  Place,
+  Manner,
+  VariantMark,
+} from '../domain/phonetics';
+import { pickText, type Locale } from '../i18n/locale';
+
 export const placeLabels: Record<Place, string> = {
   bilabial: '双唇',
   labiodental: '唇齿',
@@ -49,6 +56,37 @@ export const mannerEnglish: Record<Manner, string> = {
   'lateral-approximant': 'Lateral approximant',
   affricate: 'Affricate',
 };
+export const airstreamEnglish: Record<Airstream, string> = {
+  'pulmonic-egressive': 'Pulmonic egressive · Outward',
+  ejective: 'Ejective · Glottalic egressive',
+  implosive: 'Voiced implosive · Lowering larynx',
+  click: 'Click · Velaric ingressive',
+};
+export const airstreamChinese: Record<Airstream, string> = {
+  'pulmonic-egressive': '肺部呼气 · 向外',
+  ejective: '喷音（挤喉音）· 声门外出',
+  implosive: '浊内爆音 · 喉部下降',
+  click: '嗒音（搭嘴音）· 口腔局部内入',
+};
+
+export function placeLabel(place: Place, locale: Locale): string {
+  return pickText(locale, {
+    zh: placeLabels[place],
+    en: placeEnglish[place],
+  });
+}
+
+export function mannerLabel(manner: Manner, locale: Locale): string {
+  return pickText(locale, {
+    zh: mannerLabels[manner],
+    en: mannerEnglish[manner],
+  });
+}
+
+export function airstreamLabel(airstream: Airstream, locale: Locale): string {
+  if (locale === 'en') return airstreamEnglish[airstream];
+  return airstreamChinese[airstream];
+}
 
 /**
  * Chinese prefixes for the secondary marks exposed by the construction lab.
@@ -91,3 +129,51 @@ export const variantEnglishPrefixLabels: Partial<
   '̊': 'Voiceless realization of',
   '̬': 'Voiced realization of',
 };
+
+export const phaseEnglish: Record<string, string> = {
+  静息: 'Rest',
+  接近目标: 'Approaching target',
+  持续发音: 'Sustained articulation',
+  恢复: 'Release to rest',
+  形成闭塞: 'Forming closure',
+  保持闭塞: 'Holding closure',
+  压力积累: 'Pressure buildup',
+  '释放 burst': 'Burst release',
+  周期性接触: 'Periodic contact',
+  快速接近: 'Rapid approach',
+  单次接触: 'Single contact',
+  离开: 'Moving away',
+  接近: 'Approach',
+  完全闭塞: 'Full closure',
+  闭塞保持: 'Closure hold',
+  摩擦释放: 'Fricative release',
+  持续摩擦: 'Sustained frication',
+  停顿: 'Pause',
+  准备: 'Preparation',
+  过渡元音: 'Transition vowel',
+  持续发声: 'Sustained phonation',
+  扩大封闭口腔: 'Expanding trapped oral cavity',
+  '喉部上升 · 压缩空气': 'Larynx raises · compressing air',
+  '喉部下降 · 扩大空间': 'Larynx lowers · expanding cavity',
+  向外释放: 'Outward release',
+  '前部释放 · 局部内入': 'Anterior release · local ingression',
+  形成主要闭塞: 'Forming primary closure',
+  '保持闭塞 · 准备除阻': 'Holding closure · preparing release',
+  舌侧除阻: 'Lateral release',
+  鼻腔除阻: 'Nasal release',
+  口腔爆破: 'Oral burst',
+  改变调音构形: 'Shaping articulation',
+  保持目标构形: 'Holding target posture',
+};
+
+export function localizePhase(phase: string, locale: Locale): string {
+  if (locale !== 'en') return phase;
+  if (phaseEnglish[phase]) return phaseEnglish[phase]!;
+  const match = phase.match(/^(\[[^\]]+\])(?:\s*·\s*|\s+)(.+)$/);
+  if (match) {
+    const [, prefix, rest] = match;
+    const translated = phaseEnglish[rest!] ?? rest!;
+    return `${prefix} · ${translated}`;
+  }
+  return phase;
+}

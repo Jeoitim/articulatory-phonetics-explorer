@@ -1,3 +1,4 @@
+'use client';
 import { RecordingPanel } from '../components/RecordingPanel';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -24,7 +25,11 @@ import {
   sampleFricativeContinuum,
 } from '../engine/fricative-continuum';
 import { useAudio } from '../engine/audio';
+import { useLocale } from '../i18n/use-locale';
 export function Lessons() {
+  const locale = useLocale();
+  const en = locale === 'en';
+  const bi = locale === 'bi';
   const [index, setIndex] = useState(0),
     [answer, setAnswer] = useState<number | null>(null),
     [completed, setCompleted] = useState<number[]>([]),
@@ -34,8 +39,8 @@ export function Lessons() {
   const lesson = lessons[index]!;
   const [continuum, setContinuum] = useState(0);
   const [f, setF] = useState<Features>(soundBySymbol('t'));
-  const anim = useArticulation(soundBySymbol('t'));
-  const audio = useAudio();
+  const anim = useArticulation(soundBySymbol('t'), locale);
+  const audio = useAudio({}, locale);
   const sync = audio.clock.gesture;
   const actionsRef = useRef<HTMLDivElement>(null);
   const [wrapActions, setWrapActions] = useState(false);
@@ -57,13 +62,16 @@ export function Lessons() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const match = infer(anim.pose, f);
+  const match = infer(anim.pose, f, undefined, locale);
   const achieved =
     (lesson.start === lesson.target && observed) ||
     (edited &&
       lesson.target !== null &&
       match.candidates[0]?.sound.symbol === lesson.target &&
       (match.status === 'canonical' || match.status === 'closest'));
+  const lessonTitle = (l: typeof lesson) =>
+    en ? (l.titleEn ?? l.en) : l.title;
+  const options = en ? lesson.optionsEn : lesson.options;
   function edit(p: Pose) {
     setEdited(true);
     audio.stop();
@@ -83,9 +91,14 @@ export function Lessons() {
   }
   return (
     <section className="lessons-layout">
-      <nav aria-label="课程列表" className="lesson-list">
+      <nav
+        aria-label={en ? 'Lesson list' : '课程列表'}
+        className="lesson-list"
+      >
         <div className="lesson-mobile-picker">
-          <label htmlFor="lesson-picker">选择课程</label>
+          <label htmlFor="lesson-picker">
+            {en ? 'Choose lesson' : '选择课程'}
+          </label>
           <div className="lesson-picker-control">
             <select
               id="lesson-picker"
@@ -95,7 +108,7 @@ export function Lessons() {
               {lessons.map((lessonOption, lessonIndex) => (
                 <option key={lessonOption.en} value={lessonIndex}>
                   {String(lessonIndex + 1).padStart(2, '0')} ·{' '}
-                  {lessonOption.title}
+                  {lessonTitle(lessonOption)}
                 </option>
               ))}
             </select>
@@ -105,8 +118,10 @@ export function Lessons() {
             {String(index + 1).padStart(2, '0')} / {lessons.length}
           </span>
         </div>
-        <span className="eyebrow">LEARN BY DOING</span>
-        <h2>从观察到理解</h2>
+        <span className="eyebrow">
+          {locale === 'zh' ? '边做边学' : 'LEARN BY DOING'}
+        </span>
+        <h2>{en ? 'From observation to insight' : '从观察到理解'}</h2>
         {lessons.map((l, i) => (
           <button
             key={l.en}
@@ -121,43 +136,61 @@ export function Lessons() {
               )}
             </span>
             <div>
-              {l.title}
-              <small>{l.en}</small>
+              {lessonTitle(l)}
+              {(bi || (en && l.titleEn)) && <small>{l.en}</small>}
             </div>
           </button>
         ))}
       </nav>
       <div className="lesson-content">
         <span className="eyebrow">
-          LESSON {String(index + 1).padStart(2, '0')} / {lessons.length}
+          {locale === 'zh'
+            ? `第 ${String(index + 1).padStart(2, '0')} / ${lessons.length} 课`
+            : `LESSON ${String(index + 1).padStart(2, '0')} / ${lessons.length}`}
         </span>
-        <h2>{lesson.title}</h2>
-        <p>{lesson.explanation}</p>
+        <h2>{lessonTitle(lesson)}</h2>
+        <p>{en ? lesson.explanationEn : lesson.explanation}</p>
         <div className="lesson-task">
-          <strong>动手试一试 {lesson.target && `[${lesson.target}]`}</strong>
-          <p>{lesson.instruction}</p>
+          <strong>
+            {en ? 'Try it yourself' : '动手试一试'}{' '}
+            {lesson.target && `[${lesson.target}]`}
+          </strong>
+          <p>{en ? lesson.instructionEn : lesson.instruction}</p>
         </div>
-        <ol className="lesson-progress" aria-label="本课完成步骤">
+        <ol
+          className="lesson-progress"
+          aria-label={en ? 'Lesson steps' : '本课完成步骤'}
+        >
           <li className={achieved ? 'done' : 'current'}>
             {achieved ? '✓' : '1'}{' '}
-            {lesson.start === lesson.target ? '观察发音过程' : '完成目标构形'}
+            {lesson.start === lesson.target
+              ? en
+                ? 'Observe the articulation'
+                : '观察发音过程'
+              : en
+                ? 'Build the target posture'
+                : '完成目标构形'}
           </li>
           <li
             className={
               answer === lesson.answer ? 'done' : achieved ? 'current' : ''
             }
           >
-            {answer === lesson.answer ? '✓' : '2'} 回答小测试
+            {answer === lesson.answer ? '✓' : '2'}{' '}
+            {en ? 'Answer the quiz' : '回答小测试'}
           </li>
           <li className={achieved && answer === lesson.answer ? 'current' : ''}>
-            3 完成本课
+            3 {en ? 'Complete lesson' : '完成本课'}
           </li>
         </ol>
         <details className="lesson-help" key={index}>
           <summary>
-            <Lightbulb size={16} /> 不知道下一步？查看操作提示
+            <Lightbulb size={16} />{' '}
+            {en
+              ? 'Not sure what to do next? View hint'
+              : '不知道下一步？查看操作提示'}
           </summary>
-          <p>{lesson.hint}</p>
+          <p>{en ? lesson.hintEn : lesson.hint}</p>
           {lesson.target && (
             <button
               className="text-button"
@@ -171,7 +204,8 @@ export function Lessons() {
                 if (lesson.start === lesson.target) setObserved(true);
               }}
             >
-              先看一次目标演示 <Presentation size={15} />
+              {en ? 'Watch target demo' : '先看一次目标演示'}{' '}
+              <Presentation size={15} />
             </button>
           )}
           {demonstrated && lesson.target && (
@@ -186,7 +220,10 @@ export function Lessons() {
                 if (lesson.continuum) setContinuum(3);
               }}
             >
-              跟随演示练习 · 保持目标构形 <Check size={15} />
+              {en
+                ? 'Practice from demo · hold target posture'
+                : '跟随演示练习 · 保持目标构形'}{' '}
+              <Check size={15} />
             </button>
           )}
         </details>
@@ -194,53 +231,73 @@ export function Lessons() {
           <div className="continuum-panel">
             <div className="continuum-heading">
               <MoveHorizontal size={18} />
-              <strong>拖动滑块，连续改变调音构形</strong>
+              <strong>
+                {en
+                  ? 'Drag the slider to morph smoothly between fricatives'
+                  : '拖动滑块，连续改变调音构形'}
+              </strong>
             </div>
-            <div className="continuum-context" aria-label="构形说明和语言例子">
+            <div
+              className="continuum-context"
+              aria-label={en ? 'Notes and examples' : '构形说明和语言例子'}
+            >
               <div
                 className="continuum-examples"
-                aria-label="四种擦音的语言例子"
+                aria-label={
+                  en ? 'Examples of the four fricatives' : '四种擦音的语言例子'
+                }
               >
                 {fricativeContinuum.map((step) => (
                   <p key={step.symbol}>
-                    <b>[{step.symbol}]</b> {step.example}
+                    <b>[{step.symbol}]</b> {en ? step.exampleEn : step.example}
                   </p>
                 ))}
-                <div className="continuum-sources" aria-label="相关研究来源">
+                <div
+                  className="continuum-sources"
+                  aria-label={en ? 'Related research' : '相关研究来源'}
+                >
                   <a
                     href="https://ling.cuhk.edu.hk/event/language-variation-and-bilingualism-in-hong-kong-insights-from-sibilant-production-in-cantonese-and-english/"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    粤语咝音变体：香港中文大学同主题讲座页 ↗
+                    {en
+                      ? 'Cantonese sibilant variation: CUHK lecture page ↗'
+                      : '粤语咝音变体：香港中文大学同主题讲座页 ↗'}
                   </a>
                   <a
                     href="https://hub.hku.hk/handle/10722/338106"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    相关研究：香港大学学者库 ↗
+                    {en
+                      ? 'Related research: HKU Scholars Hub ↗'
+                      : '相关研究：香港大学学者库 ↗'}
                   </a>
                 </div>
               </div>
               <p className="chart-note">
-                整数节点为教学预设；节点之间是连续过渡，不保证每个中间位置都有唯一
-                IPA 对应。
+                {en
+                  ? 'Integer stops are teaching presets; intermediate positions are smooth transitions that may not map to a unique IPA symbol.'
+                  : '整数节点为教学预设；节点之间是连续过渡，不保证每个中间位置都有唯一 IPA 对应。'}
               </p>
             </div>
             <div className="continuum-controls">
               <p className="continuum-help">
-                鼠标拖动或手指滑动；键盘可用方向键微调，End 到达
-                [ç]。也可点击下方音标。
+                {en
+                  ? 'Drag with mouse or touch; use arrow keys for fine steps, End for [ç], or click any stop below.'
+                  : '鼠标拖动或手指滑动；键盘可用方向键微调，End 到达 [ç]。也可点击下方音标。'}
               </p>
               <output className="continuum-position" aria-live="polite">
-                当前位置：
+                {en ? 'Position: ' : '当前位置：'}
                 {Number.isInteger(continuum)
                   ? `[${fricativeContinuum[continuum]!.symbol}]`
                   : `[${fricativeContinuum[Math.floor(continuum)]!.symbol}] → [${fricativeContinuum[Math.ceil(continuum)]!.symbol}]`}
               </output>
               <p className="continuum-note">
-                {fricativeContinuum[Math.round(continuum)]!.note}
+                {en
+                  ? fricativeContinuum[Math.round(continuum)]!.noteEn
+                  : fricativeContinuum[Math.round(continuum)]!.note}
               </p>
               <div className="continuum-stops">
                 {fricativeContinuum.map((step, i) => (
@@ -254,13 +311,17 @@ export function Lessons() {
                     }}
                   >
                     <b>[{step.symbol}]</b>
-                    <span>{step.active}</span>
-                    <small>{step.passive}</small>
+                    <span>{en ? step.activeEn : step.active}</span>
+                    <small>{en ? step.passiveEn : step.passive}</small>
                   </button>
                 ))}
               </div>
               <Range
-                label="连续构形 · s → ʃ → ɕ → ç"
+                label={
+                  en
+                    ? 'Continuum · s → ʃ → ɕ → ç'
+                    : '连续构形 · s → ʃ → ɕ → ç'
+                }
                 min={0}
                 max={3}
                 step={0.01}
@@ -306,8 +367,13 @@ export function Lessons() {
                         : 'smooth')
                   }
                   animated={!anim.reduced && (!sync || audio.clock.playing)}
-                  onAnatomyClick={(name) => {
-                    if (!name.includes('软腭')) return;
+                  onAnatomyClick={(name, part) => {
+                    if (
+                      part !== 'velum' &&
+                      !name.includes('软腭') &&
+                      !name.toLowerCase().includes('velum')
+                    )
+                      return;
                     const lowered = anim.pose.velum <= 0.5;
                     const next = {
                       ...f,
@@ -322,7 +388,7 @@ export function Lessons() {
                 <div
                   ref={actionsRef}
                   className={`lesson-actions${wrapActions ? ' actions-wrap' : ''}`}
-                  aria-label="课程演示控制"
+                  aria-label={en ? 'Lesson demo controls' : '课程演示控制'}
                 >
                   <button
                     className="text-button"
@@ -337,7 +403,7 @@ export function Lessons() {
                     }}
                   >
                     <Presentation size={15} />
-                    <span>演示目标音</span>
+                    <span>{en ? 'Demo target' : '演示目标音'}</span>
                   </button>
                   <button
                     className="text-button"
@@ -348,7 +414,15 @@ export function Lessons() {
                     }}
                   >
                     {anim.playing ? <Pause size={15} /> : <Play size={15} />}
-                    <span>{anim.playing ? '暂停动画' : '播放动画'}</span>
+                    <span>
+                      {anim.playing
+                        ? en
+                          ? 'Pause'
+                          : '暂停动画'
+                        : en
+                          ? 'Play demo'
+                          : '播放动画'}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -359,11 +433,11 @@ export function Lessons() {
                     }}
                   >
                     <Volume2 size={15} />
-                    <span>听示例音</span>
+                    <span>{en ? 'Hear example' : '听示例音'}</span>
                   </button>
                   <button className="text-button" onClick={() => change(index)}>
                     <RotateCcw size={15} />
-                    <span>重新练习</span>
+                    <span>{en ? 'Reset' : '重新练习'}</span>
                   </button>
                 </div>
                 <RecordingPanel clock={audio.clock} />
@@ -391,21 +465,27 @@ export function Lessons() {
               }
             >
               {achieved
-                ? '✓ 与目标教学构形一致。请完成下面的小测试。'
+                ? en
+                  ? '✓ Matches the target teaching posture. Now complete the quiz below.'
+                  : '✓ 与目标教学构形一致。请完成下面的小测试。'
                 : edited
                   ? match.status === 'none' || match.status === 'unsupported'
                     ? match.explanation
                     : match.nonTypical
                       ? match.explanation
                       : `[${match.candidates[0]?.sound.symbol ?? ''}] ${match.explanation}`
-                  : '提示：拖动控制点或调整参数，系统将根据构形与特征共同判断。'}
+                  : en
+                    ? 'Tip: drag the control points or adjust controls; the lab evaluates both posture and features.'
+                    : '提示：拖动控制点或调整参数，系统将根据构形与特征共同判断。'}
             </output>
           </>
         )}
         <div className="quiz">
-          <span className="eyebrow">CHECK YOUR UNDERSTANDING</span>
-          <h3>{lesson.question}</h3>
-          {lesson.options.map((o, i) => (
+          <span className="eyebrow">
+            {locale === 'zh' ? '小测试' : 'CHECK YOUR UNDERSTANDING'}
+          </span>
+          <h3>{en ? lesson.questionEn : lesson.question}</h3>
+          {options.map((o, i) => (
             <button
               className={
                 answer === i
@@ -423,8 +503,12 @@ export function Lessons() {
           {answer !== null && (
             <output>
               {answer === lesson.answer
-                ? '✓ 回答正确。'
-                : '再想一想，回顾上面的气流与器官关系。'}
+                ? en
+                  ? '✓ Correct.'
+                  : '✓ 回答正确。'
+                : en
+                  ? 'Try again — review the airflow and articulator relationship above.'
+                  : '再想一想，回顾上面的气流与器官关系。'}
             </output>
           )}
           <button
@@ -437,17 +521,29 @@ export function Lessons() {
               if (index < lessons.length - 1) change(index + 1);
             }}
           >
-            完成本课{index < lessons.length - 1 ? '，继续下一课' : ''}
+            {en
+              ? index < lessons.length - 1
+                ? 'Complete & next lesson'
+                : 'Complete lesson'
+              : `完成本课${index < lessons.length - 1 ? '，继续下一课' : ''}`}
             <ArrowRight size={14} />
           </button>
           <p className="lesson-next-hint" aria-live="polite">
             {completed.includes(index)
-              ? '本课已完成。可以重新练习或从课程列表选择其他课程。'
+              ? en
+                ? 'Lesson complete. You can retry or pick another lesson from the list.'
+                : '本课已完成。可以重新练习或从课程列表选择其他课程。'
               : !achieved && lesson.target
-                ? `下一步：先完成上方${lesson.start === lesson.target ? '动画观察' : '目标构形'}；卡住时展开操作提示。`
+                ? en
+                  ? `Next: complete the ${lesson.start === lesson.target ? 'animation observation' : 'target posture'} above; expand the hint if stuck.`
+                  : `下一步：先完成上方${lesson.start === lesson.target ? '动画观察' : '目标构形'}；卡住时展开操作提示。`
                 : answer !== lesson.answer
-                  ? '下一步：回答上面的小测试，答对后即可完成本课。'
-                  : '已准备好，点击“完成本课”继续。'}
+                  ? en
+                    ? 'Next: answer the quiz above to complete this lesson.'
+                    : '下一步：回答上面的小测试，答对后即可完成本课。'
+                  : en
+                    ? 'Ready — click "Complete" to continue.'
+                    : '已准备好，点击“完成本课”继续。'}
           </p>
         </div>
       </div>

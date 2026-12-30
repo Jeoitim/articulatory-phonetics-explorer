@@ -64,6 +64,12 @@ import {
   referenceFrame,
 } from '../src/engine/reference-preview';
 import { articulationContact } from '../src/engine/contact';
+import {
+  detectSystemLocale,
+  resolveInitialLocale,
+} from '../src/i18n/locale';
+import { markExplanationsEn } from '../src/data/ipa-mark-details';
+import { lessons } from '../src/data/lessons';
 void test('open central vowels use centralization and keep equivalent notation without relabeling near-open anchors', () => {
   for (const height of [0.94, 1])
     for (const backness of [0.42, 0.5, 0.58]) {
@@ -71,7 +77,11 @@ void test('open central vowels use centralization and keep equivalent notation w
       assert.equal(result.symbol, 'ä');
       assert.deepEqual(result.alternatives, ['ɑ̈', 'ɐ̞']);
       assert.equal(result.traditional, 'ᴀ');
-      assert.equal(result.description, '开央不圆唇元音');
+      assert.equal(result.description, 'Open central unrounded vowel');
+      assert.equal(
+        describeVowel({ height, backness, rounding: 0 }, 'zh').description,
+        '开央不圆唇元音',
+      );
     }
   const rounded = describeVowel({ height: 1, backness: 0.5, rounding: 1 });
   assert.equal(rounded.symbol, 'ɶ̈');
@@ -114,7 +124,12 @@ void test('every reference entry has an explanation and source audio maps diacri
   const markup = renderToStaticMarkup(createElement(IPAMarks, { query: '' }));
   assert.ok(markup.includes(chineseIPAReference));
   assert.ok(!markup.includes('按所提供'));
-  assert.ok(markup.includes('查看说明与示例发音'));
+  assert.ok(markup.includes('view explanation and audio'));
+  const markupZh = renderToStaticMarkup(
+    createElement(IPAMarks, { query: '', locale: 'zh' }),
+  );
+  assert.ok(markupZh.includes('查看说明与示例发音'));
+  assert.ok(!markupZh.includes('class="term-english"'));
   assert.equal(
     ipaReferenceAudio['ꜜ']?.clips[0]?.example,
     "He's determined to ꜜtake charge.",
@@ -244,8 +259,13 @@ void test('reference chart covers all supplied mark categories and searchable ex
   const searched = renderToStaticMarkup(
     createElement(IPAMarks, { query: '舌根' }),
   );
-  assert.ok(searched.includes('舌根偏前'));
-  assert.ok(!searched.includes('主重音'));
+  assert.ok(searched.includes('Advanced tongue root'));
+  assert.ok(!searched.includes('Primary stress'));
+  const searchedZh = renderToStaticMarkup(
+    createElement(IPAMarks, { query: '舌根', locale: 'zh' }),
+  );
+  assert.ok(searchedZh.includes('舌根偏前'));
+  assert.ok(!searchedZh.includes('主重音'));
 });
 void test('every standard vowel has a sourced recording and rounded high vowels keep a small aperture', () => {
   for (const v of vowels) {
@@ -315,14 +335,23 @@ void test('unmatched result presents only current configuration, without a candi
   const html = renderToStaticMarkup(
     createElement(UnmatchedSoundCard, { match, features: sound }),
   );
-  assert.match(html, /暂无对应音标/);
-  assert.match(html, /当前主动器官/);
+  assert.match(html, /No exact IPA match/);
+  assert.match(html, /Current active articulator/);
   assert.doesNotMatch(
     html,
     /big-ipa|audio-button|audio-caption|附近候选|录音来源|语言实例/,
   );
   for (const c of match.candidates)
     assert.ok(!html.includes(`[${c.sound.symbol}]`));
+  const htmlZh = renderToStaticMarkup(
+    createElement(UnmatchedSoundCard, {
+      match: infer(pose, sound, undefined, 'zh'),
+      features: sound,
+      locale: 'zh',
+    }),
+  );
+  assert.match(htmlZh, /暂无对应音标/);
+  assert.match(htmlZh, /当前主动器官/);
 });
 import { articulatoryVariants } from '../src/engine/variants';
 import {
@@ -342,10 +371,10 @@ void test('fricative continuum has distinct articulators and ordered categories 
     previous = rank;
   }
   for (const [symbol, place, active] of [
-    ['s', 'alveolar', '舌尖'],
-    ['ʃ', 'postalveolar', '舌叶'],
-    ['ɕ', 'alveolo-palatal', '舌叶后部与舌面前部'],
-    ['ç', 'palatal', '舌面前部'],
+    ['s', 'alveolar', 'tip'],
+    ['ʃ', 'postalveolar', 'blade'],
+    ['ɕ', 'alveolo-palatal', 'Posterior blade and tongue front'],
+    ['ç', 'palatal', 'Tongue front'],
   ]) {
     const sound = soundBySymbol(symbol!),
       m = infer(preset(sound), sound);
@@ -407,22 +436,23 @@ void test('linguolabial constructions keep the tongue-to-upper-lip contact in bu
     const match = infer(variant.pose, sound);
     assert.equal(match.candidates[0]!.sound.symbol, symbol);
     assert.equal(match.variantMark, '̼');
-    assert.equal(match.contact.active, '舌尖前端');
-    assert.equal(match.contact.passive, '上唇');
+    assert.equal(match.contact.active, 'Tongue tip (apex)');
+    assert.equal(match.contact.passive, 'Upper lip');
+    assert.equal(match.contact.passiveKey, 'upper-lip');
     assert.notEqual(match.status, 'none');
     const model = referencePreview(`${symbol}̼`);
     assert.ok(model, symbol);
     assert.equal(
       articulationContact(model.to, model.place, model.sound?.manner).passive,
-      '上唇',
+      'Upper lip',
     );
     assert.equal(
       articulationContact(
         referenceFrame(model, 0.4).pose,
         model.place,
         model.sound?.manner,
-      ).passive,
-      '上唇',
+      ).passiveKey,
+      'upper-lip',
     );
     const markup = renderToStaticMarkup(
       createElement(VocalTract, {
@@ -432,15 +462,15 @@ void test('linguolabial constructions keep the tongue-to-upper-lip contact in bu
         display: { labels: false, zones: true, points: false, airflow: false },
       }),
     );
-    assert.ok(markup.includes('舌尖前端接近上唇'));
+    assert.ok(markup.includes('Tongue tip (apex) approaching Upper lip'));
     assert.ok(markup.includes('M118 422 L115 422'));
   }
 });
 void test('the existing apex drag reaches dental and upper-lip targets without a virtual landmark', () => {
   const sound = soundBySymbol('t');
   for (const target of [
-    { x: 164, y: 418, passive: '上齿' },
-    { x: 118, y: 422, passive: '上唇' },
+    { x: 164, y: 418, passive: 'Upper teeth' },
+    { x: 118, y: 422, passive: 'Upper lip' },
   ]) {
     let pose = preset(sound);
     for (let i = 1; i <= 20; i++)
@@ -510,13 +540,13 @@ void test('inventory audit reports combined articulators and all canonical prima
     assert.ok(m.contact.active && m.contact.passive);
     assert.equal(m.nonTypical, false);
     if (s.airstream === 'click') {
-      assert.match(m.contact.active, /舌面后部/);
-      assert.match(m.contact.passive, /软腭/);
+      assert.match(m.contact.active, /dorsum/);
+      assert.match(m.contact.passive, /velum/);
     }
     if (s.variant === 'labial-velar' || s.variant === 'labial-palatal')
-      assert.match(m.contact.active, /双唇/);
-    if (s.variant === 'dark-l') assert.match(m.contact.active, /舌面后部/);
-    if (s.variant === 'epiglottal') assert.match(m.contact.active, /会厌/);
+      assert.match(m.contact.active, /Lips/);
+    if (s.variant === 'dark-l') assert.match(m.contact.active, /dorsum/);
+    if (s.variant === 'epiglottal') assert.match(m.contact.active, /Aryepiglottic/);
   }
 });
 void test('vowel selection responds on the first frame and settles without overshoot', () => {
@@ -787,21 +817,21 @@ void test('manual apex drag can construct retroflex fricative and stop with coup
     assert.equal(m.candidates[0]?.sound.symbol, symbol);
     assert.notEqual(m.status, 'none');
     assert.ok(p.tongue.tip.x > p.tongue.blade.x);
-    assert.match(m.contact.passive, /龈后/);
+    assert.match(m.contact.passive, /Postalveolar/);
   }
 });
 void test('active and passive articulators are both reported, rather than hiding apex/blade distinctions', () => {
   const s = soundBySymbol('ʃ'),
     p = preset(s);
-  assert.match(infer(p, s).contact.active, /舌叶/);
+  assert.match(infer(p, s).contact.active, /blade/);
   const apical = {
     ...p,
     retroflex: 0,
     tongue: { ...p.tongue, tip: { x: 270, y: 360 }, blade: { x: 322, y: 430 } },
   };
   const m = infer(apical, s);
-  assert.match(m.contact.active, /舌尖/);
-  assert.equal(m.contact.passive, '龈后');
+  assert.match(m.contact.active, /tip/);
+  assert.equal(m.contact.passive, 'Postalveolar region');
   assert.notEqual(m.status, 'canonical');
   assert.ok(m.contact.note);
 });
@@ -927,11 +957,25 @@ void test('diagram starts without an unrelated tooltip and includes separate cav
   );
   assert.doesNotMatch(markup, /class="tract-label"/);
   for (const cavity of [
+    'Oral cavity',
+    'Nasal cavity',
+    'Pharyngeal cavity',
+  ])
+    assert.ok(markup.includes(`data-anatomy-label="${cavity}"`));
+  const markupBi = renderToStaticMarkup(
+    createElement(VocalTract, {
+      pose: rest,
+      place: 'alveolar',
+      locale: 'bi',
+      display: { labels: true, zones: true, points: true, airflow: true },
+    }),
+  );
+  for (const cavity of [
     '口腔 · Oral cavity',
     '鼻腔 · Nasal cavity',
     '咽腔 · Pharyngeal cavity',
   ])
-    assert.ok(markup.includes(`data-anatomy-label="${cavity}"`));
+    assert.ok(markupBi.includes(`data-anatomy-label="${cavity}"`));
 });
 
 void test('palatal and velar crowns spread elevation over a broad tongue surface', () => {
@@ -1189,10 +1233,10 @@ void test('epilaryngeal narrowing keeps one epiglottis and a persistent attached
       }),
     );
     assert.equal(
-      (html.match(/data-anatomy-label="会厌 · Epiglottis"/g) ?? []).length,
+      (html.match(/data-anatomy-part="epiglottis"/g) ?? []).length,
       1,
     );
-    assert.equal((html.match(/data-anatomy-label="杓会厌区/g) ?? []).length, 1);
+    assert.equal((html.match(/data-anatomy-part="aryepiglottic"/g) ?? []).length, 1);
     assert.ok(!html.includes('M 622 837'));
   }
 });
@@ -1279,7 +1323,7 @@ void test('all phonation presets and extreme controls render bounded geometry', 
       }),
     );
     assert.ok(!/NaN|Infinity/.test(html));
-    assert.ok(html.includes('软骨声门'));
+    assert.ok(html.includes('Cartilaginous glottis'));
   }
   for (let mask = 0; mask < 64; mask++) {
     const p = { ...phonationPresets.modal.controls };
@@ -1362,7 +1406,7 @@ void test('laminal postures decouple lower tip adjustments from blade constricti
       'blade',
       'contact articulator remains blade',
     );
-    assert.match(match.contact.active, /舌叶/);
+    assert.match(match.contact.active, /blade/);
   }
 });
 void test('pharyngeal consonants retract foretongue posteriorly with plausible area', () => {
@@ -1396,8 +1440,8 @@ void test('click consonants conform to literature geometry without cliff deforma
     assert.equal(match.place, s.place, `click ${sym} matches place`);
     assert.equal(match.nonTypical, false, `click ${sym} is not nonTypical`);
     // Velar posterior closure present
-    assert.match(match.contact.active, /舌面后部/);
-    assert.match(match.contact.passive, /软腭/);
+    assert.match(match.contact.active, /dorsum/);
+    assert.match(match.contact.passive, /velum/);
 
     // Front pocket should be a shallow cavity (y <= 465), not a deep cliff deformation (480+)
     assert.ok(
@@ -1562,12 +1606,12 @@ void test('epiglottic lower attachment is rendered together with its free leaf',
       display: { labels: true, points: false, zones: false, airflow: false },
     }),
   );
-  assert.ok(html.includes('会厌前间隙与附着组织'));
+  assert.ok(html.includes('Pre-epiglottic tissue'));
   assert.ok(
     !html.includes('会厌柄与甲会厌附着'),
     'no unsupported long extension toward the vocal folds',
   );
-  assert.ok(html.includes('会厌 · Epiglottis'));
+  assert.ok(html.includes('Epiglottis'));
 });
 
 import { findConsonants, ipaQuery } from '../src/engine/ipa-search';
@@ -1599,9 +1643,15 @@ void test('code point search finds marks without matching unrelated names', () =
   const markup = renderToStaticMarkup(
     createElement(IPAMarks, { query: 'U+0325' }),
   );
-  assert.ok(markup.includes('清化'));
-  assert.ok(!markup.includes('送气'));
-  assert.ok(!markup.includes('主重音'));
+  assert.ok(markup.includes('Voiceless'));
+  assert.ok(!markup.includes('Aspirated'));
+  assert.ok(!markup.includes('Primary stress'));
+  const markupZh = renderToStaticMarkup(
+    createElement(IPAMarks, { query: 'U+0325', locale: 'zh' }),
+  );
+  assert.ok(markupZh.includes('清化'));
+  assert.ok(!markupZh.includes('送气'));
+  assert.ok(!markupZh.includes('主重音'));
 });
 
 import { recordings } from '../src/data/recording-cues';
@@ -1641,7 +1691,8 @@ void test('each recorded example has an ordered gesture track with renderable ta
       assert.ok(Number.isFinite(frame.pose.tongue.tip.y));
       previous = end;
     }
-    assert.equal(gestureAt(track, 1).phase, '停顿');
+    assert.equal(gestureAt(track, 1).phase, 'Pause');
+    assert.equal(gestureAt(track, 1, 'zh').phase, '停顿');
   }
 });
 
@@ -1827,5 +1878,142 @@ void test('the steady [i] spectrum retains audible high formants without overpow
     }
     const relative = 10 * Math.log10(band / total);
     assert.ok(relative > -22 && relative < -6, String(relative));
+  }
+});
+
+void test('localization defaults to English, auto-detects Chinese as bilingual, and respects overrides', () => {
+  assert.equal(detectSystemLocale(['zh-CN']), 'bi');
+  assert.equal(detectSystemLocale(['zh-TW']), 'bi');
+  assert.equal(detectSystemLocale(['zh-Hans']), 'bi');
+  assert.equal(detectSystemLocale(['en-US']), 'en');
+  assert.equal(detectSystemLocale(['ja-JP']), 'en');
+  assert.equal(detectSystemLocale([]), 'en');
+  assert.equal(
+    resolveInitialLocale({
+      search: '?lang=zh',
+      stored: 'en',
+      languages: ['en-US'],
+    }),
+    'zh',
+  );
+  assert.equal(
+    resolveInitialLocale({
+      search: '',
+      stored: 'zh',
+      languages: ['en-US'],
+    }),
+    'zh',
+  );
+  assert.equal(
+    resolveInitialLocale({
+      search: '?lang=invalid',
+      stored: null,
+      languages: ['zh-CN'],
+    }),
+    'bi',
+  );
+  assert.equal(
+    resolveInitialLocale({
+      search: '',
+      stored: null,
+      languages: ['fr-FR'],
+    }),
+    'en',
+  );
+});
+
+void test('all inventories have complete English localization and SSR renders avoid stray CJK in English', () => {
+  assert.equal(consonants.length, 92);
+  for (const s of consonants) {
+    assert.ok(s.articulationEn.trim().length > 0, `articulationEn ${s.symbol}`);
+    assert.ok(s.acousticsEn.trim().length > 0, `acousticsEn ${s.symbol}`);
+    assert.ok(
+      s.examplesEn.length > 0 && s.examplesEn.every((e) => e.trim().length > 0),
+      `examplesEn ${s.symbol}`,
+    );
+  }
+  for (const group of ipaMarkGroups) {
+    for (const [, name] of group.entries) {
+      assert.ok(markExplanationsEn[name]?.trim().length, `markExplanationsEn ${name}`);
+    }
+  }
+  assert.equal(lessons.length, 11);
+  for (const l of lessons) {
+    assert.ok((l.titleEn ?? l.en).trim().length > 0);
+    assert.ok(l.instructionEn.trim().length > 0);
+    assert.ok(l.explanationEn.trim().length > 0);
+    assert.ok(l.questionEn.trim().length > 0);
+    assert.ok(l.hintEn.trim().length > 0);
+    assert.equal(l.optionsEn.length, l.options.length);
+    assert.ok(l.optionsEn.every((o) => o.trim().length > 0));
+  }
+  assert.equal(Object.keys(phonationPresets).length, 16);
+  for (const [k, p] of Object.entries(phonationPresets)) {
+    assert.ok(p.descriptionEn.trim().length > 0, `descriptionEn ${k}`);
+  }
+  for (const v of [...vowels, ...apicalVowels]) {
+    assert.ok(v.en.trim().length > 0, `vowel en ${v.symbol}`);
+  }
+
+  const cjk = /[\u4e00-\u9fff]/;
+  const tractHtml = renderToStaticMarkup(
+    createElement(VocalTract, {
+      pose: rest,
+      place: 'alveolar',
+      locale: 'en',
+      display: { labels: true, zones: true, points: true, airflow: true },
+    }),
+  );
+  assert.ok(!cjk.test(tractHtml), 'VocalTract en should have no CJK');
+
+  const foldsHtml = renderToStaticMarkup(
+    createElement(VocalFolds, {
+      controls: phonationPresets.modal.controls,
+      animated: false,
+      detailed: true,
+      locale: 'en',
+    }),
+  );
+  assert.ok(!cjk.test(foldsHtml), 'VocalFolds en should have no CJK');
+
+  const marksEnHtml = renderToStaticMarkup(
+    createElement(IPAMarks, { query: '', locale: 'en' }),
+  );
+  assert.ok(!cjk.test(marksEnHtml), 'IPAMarks en should have no CJK');
+
+  const marksZhHtml = renderToStaticMarkup(
+    createElement(IPAMarks, { query: '', locale: 'zh' }),
+  );
+  assert.ok(
+    !marksZhHtml.includes('class="term-english"'),
+    'IPAMarks zh should omit redundant English subtitles',
+  );
+
+  const sound = soundBySymbol('l');
+  const openPose = preset(sound);
+  openPose.tongue.tip.y += 60;
+  const unmatchedEnHtml = renderToStaticMarkup(
+    createElement(UnmatchedSoundCard, {
+      match: infer(openPose, sound, undefined, 'en'),
+      features: sound,
+      locale: 'en',
+    }),
+  );
+  assert.ok(!cjk.test(unmatchedEnHtml), 'UnmatchedSoundCard en should have no CJK');
+
+  for (const loc of ['en', 'bi', 'zh'] as const) {
+    assert.equal(
+      articulationContact(preset(soundBySymbol('p')), 'bilabial', 'plosive', undefined, loc)
+        .passiveKey,
+      'upper-lip',
+    );
+    const linguolabialPose = articulatoryVariants(soundBySymbol('t'), loc).find(
+      (v) => v.mark === '̼',
+    )!.pose;
+    assert.equal(
+      articulationContact(linguolabialPose, 'dental', 'plosive', undefined, loc)
+        .passiveKey,
+      'upper-lip',
+    );
   }
 });

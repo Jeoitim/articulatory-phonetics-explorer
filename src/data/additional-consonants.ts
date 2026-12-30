@@ -1,5 +1,9 @@
 import type { Consonant, Place, Manner } from '../domain/phonetics';
 import { placeLabels, mannerLabels } from './labels';
+import {
+  additionalExamplesEn,
+  extendedArticulationEn,
+} from './consonants-en';
 type Spec = [string, Place, Manner, boolean, string, string];
 const specs: Spec[] = [
   [
@@ -318,13 +322,21 @@ function make([
     airflow: manner.startsWith('lateral') ? 'lateral' : 'central',
     airstream: 'pulmonic-egressive',
     articulation: process[manner],
+    articulationEn: extendedArticulationEn[manner],
     acoustics:
       manner === 'nasal'
         ? '鼻腔共鸣和反共振是重要声学线索。'
         : manner.includes('fricative')
           ? '摩擦噪声的频谱依通道形状与共鸣腔而变。'
           : '注意接触时序、共振和相邻音过渡；图示不计算真实声学频谱。',
+    acousticsEn:
+      manner === 'nasal'
+        ? 'Nasal resonance and anti-formants are key acoustic cues.'
+        : manner.includes('fricative')
+          ? 'Frication noise spectrum varies with channel shape and resonating cavities.'
+          : 'Observe contact timing, resonance, and transitions into adjacent sounds; no real spectrum is computed here.',
     examples: [example],
+    examplesEn: [additionalExamplesEn[symbol] ?? example],
     audioFile: audio + '.ogg',
     preset: place,
     animationPreset: manner,

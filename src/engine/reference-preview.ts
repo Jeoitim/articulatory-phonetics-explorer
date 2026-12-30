@@ -12,6 +12,8 @@ import type { Consonant, Place, Pose } from '../domain/phonetics';
 import { sampleAnimation } from './animation';
 import { interpolate } from './geometry';
 import { articulatoryVariants } from './variants';
+import { localizePhase } from '../data/labels';
+import type { Locale } from '../i18n/locale';
 import type { Phonation } from './phonation';
 
 export interface ReferencePreviewModel {
@@ -28,7 +30,11 @@ export interface ReferencePreviewModel {
   release?: Pose;
   releaseFlow?: string;
 }
-export function referenceFrame(model: ReferencePreviewModel, progress: number) {
+export function referenceFrame(
+  model: ReferencePreviewModel,
+  progress: number,
+  locale: Locale = 'en',
+) {
   const t = Math.max(0, Math.min(1, progress));
   if (model.release) {
     const approach = Math.min(1, t / 0.28);
@@ -39,7 +45,10 @@ export function referenceFrame(model: ReferencePreviewModel, progress: number) {
         pose: interpolate(model.from, model.to, 1 - (1 - approach) ** 3),
         flow: 'off',
         pressure: t < 0.28 ? 0 : Math.min(1, (t - 0.28) / 0.26),
-        phase: t < 0.28 ? '形成主要闭塞' : '保持闭塞 · 准备除阻',
+        phase: localizePhase(
+          t < 0.28 ? '形成主要闭塞' : '保持闭塞 · 准备除阻',
+          locale,
+        ),
       };
     }
     if (t < 0.8) {
@@ -47,33 +56,37 @@ export function referenceFrame(model: ReferencePreviewModel, progress: number) {
         pose: interpolate(model.to, model.release, 1 - (1 - release) ** 3),
         flow: model.releaseFlow ?? model.flow ?? 'smooth',
         pressure: Math.max(0, 1 - release),
-        phase:
+        phase: localizePhase(
           model.releaseFlow === 'lateral'
             ? '舌侧除阻'
             : model.releaseFlow === 'nasal'
               ? '鼻腔除阻'
               : '口腔爆破',
+          locale,
+        ),
       };
     }
     return {
       pose: interpolate(model.release, rest, recover),
       flow: 'off',
       pressure: 0,
-      phase: '恢复',
+      phase: localizePhase('恢复', locale),
     };
   }
-  if (model.sound) return sampleAnimation(model.sound, progress);
+  if (model.sound) return sampleAnimation(model.sound, progress, locale);
   return {
     pose: interpolate(model.from, model.to, 1 - (1 - Math.min(1, t * 2)) ** 3),
     flow: model.flow ?? 'smooth',
     pressure: 0,
-    phase: t < 0.5 ? '改变调音构形' : '保持目标构形',
+    phase: localizePhase(t < 0.5 ? '改变调音构形' : '保持目标构形', locale),
   };
 }
 /** Deliberately bounded: display a supported articulatory contrast, not a reconstruction of the recording. */
 export function referencePreview(
   example: string,
+  locale: Locale = 'en',
 ): ReferencePreviewModel | null {
+  const en = locale === 'en';
   const chars = Array.from(example.normalize('NFD'));
   const first = chars.shift();
   const vowel = vowels.find((v) => v.symbol === first);
@@ -88,7 +101,9 @@ export function referencePreview(
       place: first === 'b' && !sequence ? 'bilabial' : 'palatal',
       phonation,
       flow: first === 'b' && !sequence ? 'off' : 'smooth',
-      description: `[${example}]：声带俯视图演示${phonation === 'breathy' ? '振动伴随漏气与不完全闭合' : '较长闭合期与不规则开放脉冲'}，不表示吞咽或持续声门闭塞。`,
+      description: en
+        ? `[${example}]: The vocal folds view illustrates ${phonation === 'breathy' ? 'vibration with air leakage and incomplete closure' : 'a longer closed phase with irregular open pulses'}, not swallowing or sustained glottal stop.`
+        : `[${example}]：声带俯视图演示${phonation === 'breathy' ? '振动伴随漏气与不完全闭合' : '较长闭合期与不规则开放脉冲'}，不表示吞咽或持续声门闭塞。`,
     };
   }
   if (
@@ -119,7 +134,9 @@ export function referencePreview(
       from,
       to,
       place: target.backness < 0.5 ? 'palatal' : 'velar',
-      description: `[${vowel.symbol}] → [${example}]：展示舌位、圆唇或软腭的相对变化，位移幅度为教学示意。`,
+      description: en
+        ? `[${vowel.symbol}] → [${example}]: Shows the relative shift in tongue position, lip rounding, or velum height; magnitudes are schematic.`
+        : `[${vowel.symbol}] → [${example}]：展示舌位、圆唇或软腭的相对变化，位移幅度为教学示意。`,
     };
   }
   const sound = consonants.find((s) => s.symbol === first);
@@ -142,7 +159,9 @@ export function referencePreview(
       sound,
       lateral: sound.airflow === 'lateral',
       flow: sound.airflow === 'lateral' ? 'smooth' : undefined,
-      description: `[${example}]：展示齿龈中央接触、舌背抬高与舌侧通道；二维剖面中的侧向气流为教学示意。`,
+      description: en
+        ? `[${example}]: Shows central alveolar contact, dorsum raising, and lateral channels; lateral airflow in 2D is schematic.`
+        : `[${example}]：展示齿龈中央接触、舌背抬高与舌侧通道；二维剖面中的侧向气流为教学示意。`,
     };
   }
   if (!baseSound || !chars.length) return null;
@@ -250,7 +269,9 @@ export function referencePreview(
     to.tongue.blade = { ...primaryContact.tongue.blade };
   }
 
-  const commonDescription = `[${baseSound.symbol}] → [${example}]：保留主要调音部位，并展示附加调音对舌体、软腭或喉入口的相对影响；位移幅度为教学示意。`;
+  const commonDescription = en
+    ? `[${baseSound.symbol}] → [${example}]: Keeps the primary place while showing the relative effect of the secondary mark on tongue body, velum, or laryngeal constriction.`
+    : `[${baseSound.symbol}] → [${example}]：保留主要调音部位，并展示附加调音对舌体、软腭或喉入口的相对影响；位移幅度为教学示意。`;
   if (releaseMark) {
     const release = structuredClone(to);
     if (releaseMark === 'ⁿ') {
@@ -272,8 +293,12 @@ export function referencePreview(
       sound: baseSound,
       description:
         releaseMark === 'ⁿ'
-          ? `${commonDescription}除阻阶段降低软腭，让气流转入鼻腔。`
-          : `${commonDescription}除阻阶段保持中央接触，并让气流从舌侧通道通过。`,
+          ? en
+            ? `${commonDescription} The release lowers the velum to redirect airflow through the nose.`
+            : `${commonDescription}除阻阶段降低软腭，让气流转入鼻腔。`
+          : en
+            ? `${commonDescription} The release keeps central contact so air escapes laterally.`
+            : `${commonDescription}除阻阶段保持中央接触，并让气流从舌侧通道通过。`,
     };
   }
 
@@ -295,7 +320,9 @@ export function referencePreview(
       // Passing baseSound here would make referenceFrame delegate to the
       // canonical t/d animation and move a marked target back to the alveolar
       // ridge (most visibly for the linguolabial [t̼ d̼] examples).
-      description: `${commonDescription}动画补充闭塞、积压与口腔爆破阶段。`,
+      description: en
+        ? `${commonDescription} Animated with closure, pressure buildup, and oral burst.`
+        : `${commonDescription}动画补充闭塞、积压与口腔爆破阶段。`,
     };
   }
 
@@ -316,7 +343,9 @@ export function referencePreview(
             ? 'turbulent'
             : 'smooth',
       lateral: modified.airflow === 'lateral',
-      description: `[${baseSound.symbol}] → [${example}]：展示口腔接触、唇形或声门开度的相对变化；不计算声带振动。`,
+      description: en
+        ? `[${baseSound.symbol}] → [${example}]: Shows relative changes in oral contact, lip rounding, or glottal opening; vocal fold vibration is not simulated acoustically.`
+        : `[${baseSound.symbol}] → [${example}]：展示口腔接触、唇形或声门开度的相对变化；不计算声带振动。`,
     };
   }
   if (!isPlausible(to)) {

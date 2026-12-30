@@ -3,6 +3,7 @@ import { vowels, apicalVowels } from '../data/vowels';
 import { soundBySymbol } from '../data/consonants';
 import { rest, preset, interpolate } from './geometry';
 import type { Pose } from '../domain/phonetics';
+import type { Locale } from '../i18n/locale';
 const clamp = (v: number) =>
   Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
 
@@ -10,7 +11,9 @@ const clamp = (v: number) =>
 export const vowelTolerance = { height: 0.07, backness: 0.1, rounding: 0.22 };
 export function describeVowel(
   value: Pick<Vowel, 'height' | 'backness' | 'rounding' | 'apical'>,
+  locale: Locale = 'en',
 ) {
+  const en = locale === 'en';
   const h = clamp(value.height),
     b = clamp(value.backness),
     r = clamp(value.rounding);
@@ -37,7 +40,9 @@ export function describeVowel(
         ? ['ɒ̈' + roundMark]
         : ['ɑ̈' + roundMark, 'ɐ̞' + roundMark],
       traditional: !rounded && !roundMark ? 'ᴀ' : undefined,
-      description: `开央${rounded ? '圆唇' : '不圆唇'}元音${roundMark ? (rounded ? ' · 略展' : ' · 更圆') : ''}`,
+      description: en
+        ? `Open central ${rounded ? 'rounded' : 'unrounded'} vowel${roundMark ? (rounded ? ' · less rounded' : ' · more rounded') : ''}`
+        : `开央${rounded ? '圆唇' : '不圆唇'}元音${roundMark ? (rounded ? ' · 略展' : ' · 更圆') : ''}`,
     };
   }
   const candidates = value.apical
@@ -53,23 +58,47 @@ export function describeVowel(
   if (!value.apical) {
     if (Math.abs(h - base.height) > vowelTolerance.height) {
       marks.push(h < base.height ? '̝' : '̞');
-      descriptions.push(h < base.height ? '偏高' : '偏低');
+      descriptions.push(
+        h < base.height
+          ? en
+            ? 'raised'
+            : '偏高'
+          : en
+            ? 'lowered'
+            : '偏低',
+      );
     }
     if (Math.abs(b - base.backness) > vowelTolerance.backness) {
       marks.push(b < base.backness ? '̟' : '̠');
-      descriptions.push(b < base.backness ? '偏前' : '偏后');
+      descriptions.push(
+        b < base.backness
+          ? en
+            ? 'advanced'
+            : '偏前'
+          : en
+            ? 'retracted'
+            : '偏后',
+      );
     }
   }
   if (Math.abs(r - base.rounding) > vowelTolerance.rounding) {
     marks.push(r > base.rounding ? '̹' : '̜');
-    descriptions.push(r > base.rounding ? '更圆' : '略展');
+    descriptions.push(
+      r > base.rounding
+        ? en
+          ? 'more rounded'
+          : '更圆'
+        : en
+          ? 'less rounded'
+          : '略展',
+    );
   }
   return {
     symbol: base.symbol + marks.join(''),
     base,
     alternatives: [] as string[],
     traditional: undefined as string | undefined,
-    description: [base.zh, ...descriptions].join(' · '),
+    description: [en ? base.en : base.zh, ...descriptions].join(' · '),
   };
 }
 /** Qualitative shared tongue-body model. Vowel chart coordinates are not anatomy. */

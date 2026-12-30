@@ -1,7 +1,7 @@
 'use client';
 import { RecordingPanel } from '../components/RecordingPanel';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AudioLines,
   Compass,
@@ -19,12 +19,17 @@ import {
   Waves,
 } from 'lucide-react';
 import { ThemeSwitch } from '../components/ThemeSwitch';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type { Features, Mode, Pose, VariantHint } from '../domain/phonetics';
 import { soundBySymbol } from '../data/consonants';
 import { infer } from '../engine/inference';
 import { useArticulation } from '../engine/animation';
-import { VocalTract, type Display } from '../components/vocal-tract/VocalTract';
+import {
+  VocalTract,
+  type AnatomyPart,
+  type Display,
+} from '../components/vocal-tract/VocalTract';
 import { Glottis, TongueInset } from '../components/vocal-tract/Insets';
 import { IPAChart } from '../components/IPAChart';
 import { SoundCard } from '../components/SoundCard';
@@ -36,8 +41,17 @@ import { Vowels } from '../features/Vowels';
 import { PhonationLab, usePhonation } from '../features/PhonationLab';
 import { useExplorerTool } from '../engine/webmcp';
 import { useAudio, variantAudioFor } from '../engine/audio';
+import { useLocale } from '../i18n/use-locale';
+import { pageTitleFor } from '../i18n/locale';
 const initial = soundBySymbol('ʃ');
 export default function Explorer() {
+  const locale = useLocale();
+  const en = locale === 'en';
+  const bi = locale === 'bi';
+  useEffect(() => {
+    document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN';
+    document.title = pageTitleFor(locale);
+  }, [locale]);
   const [mode, setMode] = useState<Mode>('explore');
   const [comparison, setComparison] = useState<[string, string]>(['s', 'ʃ']);
   const [selected, setSelected] = useState(initial);
@@ -54,13 +68,13 @@ export default function Explorer() {
   const [vowelNatural, setVowelNatural] = useState(true);
   const [settings, setSettings] = useState(false);
   const voice = usePhonation();
-  const animation = useArticulation(initial);
-  const audio = useAudio();
+  const animation = useArticulation(initial, locale);
+  const audio = useAudio({}, locale);
   const sync = audio.clock.gesture;
   const livePose = audio.clock.poseFor(animation.pose);
   const match = useMemo(
-    () => infer(animation.pose, features, variantHint),
-    [animation.pose, features, variantHint],
+    () => infer(animation.pose, features, variantHint, locale),
+    [animation.pose, features, variantHint, locale],
   );
   const active = mode === 'build' ? match.candidates[0]!.sound : selected;
   const markedVariant =
@@ -86,8 +100,6 @@ export default function Explorer() {
       nextPose.variantOf = nextHint.symbol;
       nextPose.variantMark = nextHint.mark;
     } else {
-      // A drag or a return to the teaching preset starts a fresh manual
-      // construction; the previous marked realization must not cling to it.
       delete nextPose.variantOf;
       delete nextPose.variantMark;
     }
@@ -102,9 +114,6 @@ export default function Explorer() {
     setVariantHint(undefined);
     setFeatures(base);
     setMode('build');
-    // Re-selecting the base sound resets the animation's internal sound as
-    // well as its pose, preventing a previous marked realization from being
-    // reconstructed by stale variant metadata or animation state.
     animation.select(base, false);
   }
   function changeFeatures(f: Features) {
@@ -128,8 +137,13 @@ export default function Explorer() {
               : 0,
     });
   }
-  function handleAnatomyClick(name: string) {
-    if (!name.includes('软腭')) return;
+  function handleAnatomyClick(name: string, part?: AnatomyPart) {
+    if (
+      part !== 'velum' &&
+      !name.includes('软腭') &&
+      !name.toLowerCase().includes('velum')
+    )
+      return;
     const lowered = animation.pose.velum <= 0.5;
     setMode('build');
     changeFeatures({ ...features, velum: lowered ? 'lowered' : 'raised' });
@@ -197,7 +211,6 @@ export default function Explorer() {
       onReset={resetTeachingPreset}
     />
   );
-  // Audio and articulation ticks need not rebuild the hundreds of IPA keys.
   const atlas = useMemo(
     () =>
       mode !== 'vowels' &&
@@ -230,16 +243,20 @@ export default function Explorer() {
           </div>
         </Link>
         <div className="header-right">
-          <span className="edition">AN INTERACTIVE PHONETICS LAB</span>
-          <span className="language">
-            中文 <span>/ EN 术语</span>
+          <span className="edition">
+            {locale === 'zh'
+              ? '交互式调音语音学实验室'
+              : 'AN INTERACTIVE PHONETICS LAB'}
           </span>
+          <LanguageSwitch />
           <ThemeSwitch />
           <a
             href="https://www.internationalphoneticassociation.org/content/ipa-chart"
             target="_blank"
             rel="noreferrer"
-            aria-label="国际语音协会"
+            aria-label={
+              en ? 'International Phonetic Association' : '国际语音协会'
+            }
           >
             IPA <ArrowUpRight size={14} />
           </a>
@@ -248,18 +265,46 @@ export default function Explorer() {
       <main>
         <div className="page-intro">
           <div>
-            <span className="eyebrow">OBSERVE. EXPERIMENT. UNDERSTAND.</span>
+            <span className="eyebrow">
+              {locale === 'zh'
+                ? '观察 · 实验 · 理解'
+                : 'OBSERVE. EXPERIMENT. UNDERSTAND.'}
+            </span>
             <h1>
-              看见声音，如何发生<span>。</span>
+              {en ? (
+                <>
+                  See how speech sounds happen<span>.</span>
+                </>
+              ) : (
+                <>
+                  看见声音，如何发生<span>。</span>
+                </>
+              )}
             </h1>
             <p>
-              交互式调音语音学实验室{' '}
-              <span>探索发音器官、气流与声音之间的联系。</span>
+              {en ? (
+                <>
+                  An interactive articulatory phonetics lab{' '}
+                  <span>
+                    Explore how organs, airflow, and voicing shape speech.
+                  </span>
+                </>
+              ) : (
+                <>
+                  交互式调音语音学实验室{' '}
+                  <span>探索发音器官、气流与声音之间的联系。</span>
+                </>
+              )}
             </p>
           </div>
           <div className="intro-note">
-            <span className="status-dot on" /> 辅音与元音
-            <span>92 个辅音 · 28 个元音 · 普通话舌尖元音</span>
+            <span className="status-dot on" />{' '}
+            {en ? 'Consonants & Vowels' : '辅音与元音'}
+            <span>
+              {en
+                ? '92 consonants · 28 vowels · Mandarin apical vowels'
+                : '92 个辅音 · 28 个元音 · 普通话舌尖元音'}
+            </span>
           </div>
         </div>
         <Tabs
@@ -276,28 +321,34 @@ export default function Explorer() {
           }}
           className="mode-tabs"
         >
-          <TabsList variant="line" aria-label="实验模式">
+          <TabsList variant="line" aria-label={en ? 'Lab modes' : '实验模式'}>
             <TabsTrigger value="explore">
               <Compass />
-              探索 IPA <span>Explore</span>
+              {en ? 'Explore IPA' : '探索 IPA'}
+              {bi && <> <span>Explore</span></>}
             </TabsTrigger>
             <TabsTrigger value="build">
               <SlidersHorizontal />
-              构造声音 <span>Build</span>
+              {en ? 'Build sound' : '构造声音'}
+              {bi && <> <span>Build</span></>}
             </TabsTrigger>
             <TabsTrigger value="vowels">
-              <AudioLines /> 元音 <span>Vowels</span>
+              <AudioLines /> {en ? 'Vowels' : '元音'}
+              {bi && <> <span>Vowels</span></>}
             </TabsTrigger>
             <TabsTrigger value="phonation">
-              <Waves /> 发声态 <span>Phonation</span>
+              <Waves /> {en ? 'Phonation' : '发声态'}
+              {bi && <> <span>Phonation</span></>}
             </TabsTrigger>
             <TabsTrigger value="compare">
               <GitCompareArrows />
-              对比 <span>Compare</span>
+              {en ? 'Compare' : '对比'}
+              {bi && <> <span>Compare</span></>}
             </TabsTrigger>
             <TabsTrigger value="lessons">
               <BookOpen />
-              引导课程 <span>Lessons</span>
+              {en ? 'Lessons' : '引导课程'}
+              {bi && <> <span>Lessons</span></>}
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -347,7 +398,8 @@ export default function Explorer() {
                   <div>
                     <span className="section-index">01</span>
                     <h2>
-                      发音实验台 <span>Vocal tract</span>
+                      {en ? 'Vocal tract' : '发音实验台'}
+                      {bi && <> <span>Vocal tract</span></>}
                     </h2>
                   </div>
                   <div className="panel-actions">
@@ -355,21 +407,25 @@ export default function Explorer() {
                       type="button"
                       className="btn-action btn-secondary btn-compact"
                       onClick={() => select(selected.symbol)}
-                      title="恢复当前音的教学姿态"
-                      aria-label="重置姿态"
+                      title={
+                        en
+                          ? 'Reset to teaching posture'
+                          : '恢复当前音的教学姿态'
+                      }
+                      aria-label={en ? 'Reset posture' : '重置姿态'}
                     >
                       <RotateCcw size={14} />
-                      <span>重置姿态</span>
+                      <span>{en ? 'Reset' : '重置姿态'}</span>
                     </button>
                     <button
                       type="button"
                       className="btn-action btn-secondary btn-compact"
                       onClick={() => setSettings(!settings)}
                       aria-expanded={settings}
-                      aria-label="显示设置"
+                      aria-label={en ? 'Display settings' : '显示设置'}
                     >
                       <Settings2 size={14} />
-                      <span>显示设置</span>
+                      <span>{en ? 'Display' : '显示设置'}</span>
                     </button>
                   </div>
                 </div>
@@ -380,7 +436,16 @@ export default function Explorer() {
                         <Toggle
                           key={key}
                           label={
-                            ['解剖标签', '气流', '调音区域', '器官控制点'][i]!
+                            (en
+                              ? [
+                                  'Anatomy labels',
+                                  'Airflow',
+                                  'Articulation zones',
+                                  'Control points',
+                                ]
+                              : ['解剖标签', '气流', '调音区域', '器官控制点'])[
+                              i
+                            ]!
                           }
                           checked={display[key]}
                           onChange={(v) => setDisplay({ ...display, [key]: v })}
@@ -391,9 +456,12 @@ export default function Explorer() {
                 )}
                 <div className="diagram-stage sagittal-stage">
                   <span className="view-tag">
-                    SAGITTAL VIEW <span>矢状面</span>
+                    {locale === 'zh' ? '矢状面' : 'SAGITTAL VIEW'}
+                    {bi && <> <span>矢状面</span></>}
                   </span>
-                  <span className="orientation">前 ← → 后</span>
+                  <span className="orientation">
+                    {en ? 'Front ← → Back' : '前 ← → 后'}
+                  </span>
                   <VocalTract
                     airstream={
                       sync && sync.token !== active.symbol
@@ -431,8 +499,14 @@ export default function Explorer() {
                   />
                   <div className="diagram-hint">
                     <MousePointer2 size={14} />
-                    拖动金色控制点；下唇靠近蓝色上门齿环可构成唇齿音；点击软腭
-                    <span>Shift 关闭吸附 · 打开下颌时下唇长度自动受限</span>
+                    {en
+                      ? 'Drag gold handles; bring lower lip to blue upper incisors for labiodentals; click velum'
+                      : '拖动金色控制点；下唇靠近蓝色上门齿环可构成唇齿音；点击软腭'}
+                    <span>
+                      {en
+                        ? 'Hold Shift to disable snapping · lip length adapts to jaw opening'
+                        : 'Shift 关闭吸附 · 打开下颌时下唇长度自动受限'}
+                    </span>
                   </div>
                 </div>
                 <div className="insets">
@@ -470,17 +544,25 @@ export default function Explorer() {
                         ? select(active.symbol)
                         : animation.play();
                     }}
-                    aria-label={animation.playing ? '暂停动画' : '播放发音动画'}
+                    aria-label={
+                      animation.playing
+                        ? en
+                          ? 'Pause animation'
+                          : '暂停动画'
+                        : en
+                          ? 'Play slow-motion animation'
+                          : '播放发音动画'
+                    }
                   >
                     {animation.playing ? (
                       <>
                         <Pause size={14} />
-                        <span>暂停动画</span>
+                        <span>{en ? 'Pause' : '暂停动画'}</span>
                       </>
                     ) : (
                       <>
                         <Play size={14} />
-                        <span>慢放动画</span>
+                        <span>{en ? 'Slow-mo' : '慢放动画'}</span>
                       </>
                     )}
                   </button>
@@ -489,16 +571,22 @@ export default function Explorer() {
                       <strong>
                         {animation.playing
                           ? animation.frame.phase
-                          : '独立慢动作'}
+                          : en
+                            ? 'Independent slow-mo'
+                            : '独立慢动作'}
                       </strong>
                       <span>
                         {animation.reduced
-                          ? '减少动态 · 单步模式'
-                          : '慢动作教学示意'}
+                          ? en
+                            ? 'Reduced motion · step mode'
+                            : '减少动态 · 单步模式'
+                          : en
+                            ? 'Slow-motion schematic'
+                            : '慢动作教学示意'}
                       </span>
                     </div>
                     <Range
-                      label="发音时间轴"
+                      label={en ? 'Articulation timeline' : '发音时间轴'}
                       value={animation.progress}
                       onChange={(n) => {
                         audio.stop();
@@ -518,14 +606,14 @@ export default function Explorer() {
                             : 0.5,
                       )
                     }
-                    aria-label="切换播放速度"
+                    aria-label={en ? 'Cycle playback speed' : '切换播放速度'}
                   >
                     {animation.speed}×
                   </button>
                   <button
                     type="button"
                     className="btn-action btn-secondary btn-compact"
-                    aria-label="下一发音阶段"
+                    aria-label={en ? 'Next phase step' : '下一发音阶段'}
                     onClick={() => {
                       audio.stop();
                       animation.scrub(
@@ -536,7 +624,7 @@ export default function Explorer() {
                     }}
                   >
                     <StepForward size={14} />
-                    <span>单步</span>
+                    <span>{en ? 'Step' : '单步'}</span>
                   </button>
                 </div>
               </section>
@@ -544,13 +632,15 @@ export default function Explorer() {
             <div className="right-column">
               {mode === 'build' ? (
                 <Tabs defaultValue="controls" className="build-tabs">
-                  <TabsList aria-label="构音与匹配">
+                  <TabsList
+                    aria-label={en ? 'Controls and match' : '构音与匹配'}
+                  >
                     <TabsTrigger value="controls">
                       <SlidersHorizontal size={15} />
-                      构音参数
+                      {en ? 'Controls' : '构音参数'}
                     </TabsTrigger>
                     <TabsTrigger value="match">
-                      最近匹配{' '}
+                      {en ? 'Match' : '最近匹配'}{' '}
                       {match.status !== 'none' &&
                         match.status !== 'unsupported' && (
                           <b>[{active.symbol}]</b>
@@ -580,11 +670,19 @@ export default function Explorer() {
               <AudioLines size={18} aria-hidden="true" />
               Articulatory Phonetics Explorer
             </span>
-            <p>声音是连续的，符号是理解它的起点。</p>
+            <p>
+              {en
+                ? 'Speech is continuous; symbols are where understanding begins.'
+                : '声音是连续的，符号是理解它的起点。'}
+            </p>
           </div>
-          <nav className="footer-links" aria-label="项目与参考资料">
+          <nav
+            className="footer-links"
+            aria-label={en ? 'Project and references' : '项目与参考资料'}
+          >
             <a href="attribution/anatomy.txt" target="_blank" rel="noreferrer">
-              解剖参考与署名 <ArrowUpRight size={14} aria-hidden="true" />
+              {en ? 'Anatomy attribution' : '解剖参考与署名'}{' '}
+              <ArrowUpRight size={14} aria-hidden="true" />
             </a>
             <a
               className="repository-link"
@@ -593,7 +691,8 @@ export default function Explorer() {
               rel="noopener noreferrer"
             >
               <Code2 size={16} aria-hidden="true" />
-              GitHub 仓库 <ArrowUpRight size={14} aria-hidden="true" />
+              {en ? 'GitHub repository' : 'GitHub 仓库'}{' '}
+              <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </nav>
           <div className="footer-bottom">
@@ -601,7 +700,11 @@ export default function Explorer() {
               © {new Date().getFullYear()} Jeoitim · Articulatory Phonetics
               Explorer
             </small>
-            <span>第三方素材版权归原作者所有</span>
+            <span>
+              {en
+                ? 'Third-party assets remain copyright their respective authors.'
+                : '第三方素材版权归原作者所有'}
+            </span>
           </div>
         </footer>
       </main>

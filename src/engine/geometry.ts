@@ -5,6 +5,7 @@ import type {
   TongueKey,
   Place,
 } from '../domain/phonetics';
+import type { Locale } from '../i18n/locale';
 export const tongueKeys: TongueKey[] = [
   'tip',
   'blade',
@@ -19,6 +20,25 @@ export const tongueLabels: Record<TongueKey, string> = {
   dorsum: '舌面后部（舌背）· Dorsum',
   root: '舌根 · Radix',
 };
+export function tongueLabelsFor(locale: Locale): Record<TongueKey, string> {
+  if (locale === 'en')
+    return {
+      tip: 'Apex (tongue tip)',
+      blade: 'Blade (lamina)',
+      front: 'Front (predorsum)',
+      dorsum: 'Dorsum (back)',
+      root: 'Root (radix)',
+    };
+  if (locale === 'zh')
+    return {
+      tip: '舌尖前端',
+      blade: '舌叶（舌尖后方）',
+      front: '舌面前部',
+      dorsum: '舌面后部（舌背）',
+      root: '舌根',
+    };
+  return tongueLabels;
+}
 // A schematic mandibular hinge; posterior soft tissue stays attached to the neck.
 export function jawPoint(p: Point, jaw: number): Point {
   const a = ((1 - jaw) * 26 * Math.PI) / 180,

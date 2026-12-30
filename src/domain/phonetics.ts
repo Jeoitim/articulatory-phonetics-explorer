@@ -77,8 +77,11 @@ export interface Consonant extends Features {
   name: string;
   zh: string;
   articulation: string;
+  articulationEn: string;
   acoustics: string;
+  acousticsEn: string;
   examples: string[];
+  examplesEn: string[];
   audioFile: string;
   preset: string;
   animationPreset: Manner;
@@ -109,6 +112,7 @@ export type Match = {
   contact: {
     active: string;
     passive: string;
+    passiveKey?: 'upper-lip';
     key: TongueKey | null;
     note?: string;
   };

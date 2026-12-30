@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Consonant, Pose } from '../domain/phonetics';
 import { animationPresets } from '../data/animation-presets';
+import { localizePhase } from '../data/labels';
+import type { Locale } from '../i18n/locale';
 import { interpolate, preset, rest } from './geometry';
 export function ease(t: number) {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
 }
-export function sampleAnimation(sound: Consonant, t: number) {
+export function sampleAnimation(
+  sound: Consonant,
+  t: number,
+  locale: Locale = 'en',
+) {
   if (sound.airstream !== 'pulmonic-egressive') {
     const target = preset(sound);
     const closing = ease(t / 0.25);
@@ -34,7 +40,7 @@ export function sampleAnimation(sound: Consonant, t: number) {
     const active = t > 0.585 && t < 0.82;
     return {
       pose,
-      phase:
+      phase: localizePhase(
         t < 0.25
           ? '形成闭塞'
           : t < 0.58
@@ -48,6 +54,8 @@ export function sampleAnimation(sound: Consonant, t: number) {
                 ? '向外释放'
                 : '前部释放 · 局部内入'
               : '恢复',
+        locale,
+      ),
       flow: active
         ? sound.airstream === 'ejective'
           ? sound.manner === 'fricative'
@@ -90,7 +98,7 @@ export function sampleAnimation(sound: Consonant, t: number) {
   }
   return {
     pose,
-    phase: a.name,
+    phase: localizePhase(a.name, locale),
     flow: a.flow,
     pressure: a.pressure + (b.pressure - a.pressure) * u,
   };
@@ -101,7 +109,7 @@ function subscribeMotion(callback: () => void) {
   q.addEventListener('change', callback);
   return () => q.removeEventListener('change', callback);
 }
-export function useArticulation(initial: Consonant) {
+export function useArticulation(initial: Consonant, locale: Locale = 'en') {
   const [pose, setPose] = useState(() => preset(initial));
   const [sound, setSound] = useState(initial);
   const [progress, setProgress] = useState(0.4);
@@ -170,7 +178,7 @@ export function useArticulation(initial: Consonant) {
     setPresentation(false);
     setPose(next);
   }
-  const sampled = sampleAnimation(sound, progress);
+  const sampled = sampleAnimation(sound, progress, locale);
   return {
     pose: presentation ? sampled.pose : pose,
     select,

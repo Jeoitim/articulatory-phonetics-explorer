@@ -423,12 +423,12 @@ export function useVowelSynth(
       void context.resume().catch(() => {
         if (voice.current === live) {
           stop();
-          setError('音频未启动，请再次点击播放。');
+          setError('audio-not-started');
         }
       });
     } catch {
       stop();
-      setError('当前浏览器无法启动 Web Audio 合成。');
+      setError('webaudio-unavailable');
     }
   }
   return { play, stop, playing, error, rate, monitor };

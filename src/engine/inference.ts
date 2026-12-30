@@ -7,13 +7,20 @@ import type {
   VariantMark,
 } from '../domain/phonetics';
 import { consonants } from '../data/consonants';
-import { placeLabels } from '../data/labels';
+import { placeLabels, placeEnglish } from '../data/labels';
+import type { Locale } from '../i18n/locale';
 import { articulationContact } from './contact';
 import { zones, preset, tongueKeys, roofY } from './geometry';
 
 /** Geometry proposes a constriction; independent phonetic features determine its class.
  * Distances are drawing units, never probabilities or measured acoustic evidence. */
-export function infer(p: Pose, f: Features, hint?: VariantHint): Match {
+export function infer(
+  p: Pose,
+  f: Features,
+  hint?: VariantHint,
+  locale: Locale = 'en',
+): Match {
+  const en = locale === 'en';
   const poseHint: VariantHint | undefined = p.variantOf
     ? { symbol: p.variantOf, mark: p.variantMark }
     : undefined;
@@ -127,22 +134,49 @@ export function infer(p: Pose, f: Features, hint?: VariantHint): Match {
   const rankedCandidates = consonants
     .map((sound) => {
       const differences: string[] = [];
-      if (sound.airstream !== f.airstream) differences.push('气流机制不同');
+      if (sound.airstream !== f.airstream)
+        differences.push(
+          en ? 'Different airstream mechanism' : '气流机制不同',
+        );
       if (sound.place !== place)
-        differences.push(`调音部位需接近${placeLabels[sound.place]}`);
-      if (sound.manner !== f.manner) differences.push('调音方法不同');
+        differences.push(
+          en
+            ? `Place should approach ${placeEnglish[sound.place].toLowerCase()}`
+            : `调音部位需接近${placeLabels[sound.place]}`,
+        );
+      if (sound.manner !== f.manner)
+        differences.push(en ? 'Different manner of articulation' : '调音方法不同');
       if (sound.voiced !== f.voiced)
-        differences.push(sound.voiced ? '需要声带振动' : '需要停止声带振动');
+        differences.push(
+          en
+            ? sound.voiced
+              ? 'Requires vocal fold vibration'
+              : 'Requires voiceless glottis'
+            : sound.voiced
+              ? '需要声带振动'
+              : '需要停止声带振动',
+        );
       if (sound.velum !== f.velum)
         differences.push(
-          sound.velum === 'lowered' ? '需要开放鼻咽通道' : '需要关闭鼻咽通道',
+          en
+            ? sound.velum === 'lowered'
+              ? 'Requires open velopharyngeal port'
+              : 'Requires closed velopharyngeal port'
+            : sound.velum === 'lowered'
+              ? '需要开放鼻咽通道'
+              : '需要关闭鼻咽通道',
         );
-      if (sound.airflow !== f.airflow) differences.push('中央／侧向气流不同');
+      if (sound.airflow !== f.airflow)
+        differences.push(
+          en ? 'Central vs lateral airflow differs' : '中央／侧向气流不同',
+        );
       const target = preset(sound);
       if (target.rounding > 0.5 !== p.rounding > 0.5)
-        differences.push('唇部圆拢条件不同');
+        differences.push(en ? 'Lip rounding differs' : '唇部圆拢条件不同');
       if (target.epiglottis > 0.5 !== p.epiglottis > 0.5)
-        differences.push('会厌区狭窄条件不同');
+        differences.push(
+          en ? 'Epiglottal narrowing differs' : '会厌区狭窄条件不同',
+        );
       // Within a category, whole-tongue similarity ranks secondary gestures. It does
       // not turn an arbitrary nearest point into an IPA phoneme identification.
       const shape =
@@ -242,7 +276,12 @@ export function infer(p: Pose, f: Features, hint?: VariantHint): Match {
         : (phonationMark ?? geometricSecondaryMark);
   const hasVariantMark = Boolean(primaryMark || secondaryMark);
   let status: Match['status'] = 'closest',
-    explanation = 'Closest matching IPA consonant · 当前构形最接近';
+    explanation =
+      locale === 'en'
+        ? 'Closest matching IPA consonant'
+        : locale === 'zh'
+          ? '当前构形最接近的标准辅音'
+          : 'Closest matching IPA consonant · 当前构形最接近';
   const closure = [
     'plosive',
     'nasal',
@@ -259,13 +298,19 @@ export function infer(p: Pose, f: Features, hint?: VariantHint): Match {
       Math.hypot(p.tongue.dorsum.x - 552, p.tongue.dorsum.y - 374) > 12)
   ) {
     status = 'none';
-    explanation = '需要相应的喉部运动、声门条件或搭嘴音后部闭塞。';
+    explanation = en
+      ? 'Requires the matching laryngeal movement, glottal state, or posterior click closure.'
+      : '需要相应的喉部运动、声门条件或搭嘴音后部闭塞。';
   } else if (f.manner === 'nasal' && (f.velum !== 'lowered' || p.velum < 0.5)) {
     status = 'none';
-    explanation = '鼻咽通道尚未开放：降低软腭以形成鼻音。';
+    explanation = en
+      ? 'Velopharyngeal port is still closed: lower the velum to form a nasal.'
+      : '鼻咽通道尚未开放：降低软腭以形成鼻音。';
   } else if (closure && gap > 22 && !hasVariantMark) {
     status = 'none';
-    explanation = '尚未形成目标接触：继续接近调音区域。';
+    explanation = en
+      ? 'Target contact not yet formed: move closer to the articulation zone.'
+      : '尚未形成目标接触：继续接近调音区域。';
   } else if (
     f.manner === 'fricative' &&
     place !== 'glottal' &&
@@ -275,22 +320,33 @@ export function infer(p: Pose, f: Features, hint?: VariantHint): Match {
     status = 'none';
     explanation =
       gap < 3
-        ? '接触过紧：稍微打开通道以形成摩擦。'
-        : '通道较宽：当前构形不足以示意持续摩擦。';
+        ? en
+          ? 'Contact too tight: open the channel slightly to create frication.'
+          : '接触过紧：稍微打开通道以形成摩擦。'
+        : en
+          ? 'Channel too wide: current posture is too open to illustrate sustained frication.'
+          : '通道较宽：当前构形不足以示意持续摩擦。';
   } else if (
     f.manner === 'approximant' &&
     (gap < 23 || gap > 85) &&
     !hasVariantMark
   ) {
     status = 'none';
-    explanation = '近音需要接近目标，同时保留较开放的通道。';
+    explanation = en
+      ? 'Approximants approach the target while keeping an open channel.'
+      : '近音需要接近目标，同时保留较开放的通道。';
   } else if (
     candidates[0]!.differences.length &&
     !dentalized &&
     !hasVariantMark
   ) {
     status = 'none';
-    explanation = 'No exact IPA match · 当前条件没有对应的标准辅音。';
+    explanation =
+      locale === 'en'
+        ? 'No exact IPA match for the current conditions.'
+        : locale === 'zh'
+          ? '当前条件没有对应的标准辅音。'
+          : 'No exact IPA match · 当前条件没有对应的标准辅音。';
   } else if (
     candidates[0]!.distance < 0.12 &&
     place !== 'glottal' &&
@@ -298,7 +354,9 @@ export function infer(p: Pose, f: Features, hint?: VariantHint): Match {
     !hasVariantMark
   ) {
     status = 'canonical';
-    explanation = '接近教学预设 · 不代表唯一的真实语音实现';
+    explanation = en
+      ? 'Near the teaching preset · not the only real speech realization'
+      : '接近教学预设 · 不代表唯一的真实语音实现';
   }
   const contact = articulationContact(
     p,
@@ -307,12 +365,14 @@ export function infer(p: Pose, f: Features, hint?: VariantHint): Match {
     nearest.place === place && candidates[0]!.differences.length === 0
       ? nearest
       : undefined,
+    locale,
   );
   const typical = articulationContact(
     preset(nearest),
     nearest.place,
     nearest.manner,
     nearest,
+    locale,
   );
   const nonTypical =
     status !== 'none' &&
@@ -334,32 +394,59 @@ export function infer(p: Pose, f: Features, hint?: VariantHint): Match {
         : undefined;
   if (nonTypical) {
     status = 'closest';
-    const secondaryLabels: Partial<Record<VariantMark, string>> = {
-      ʷ: '唇化',
-      ʲ: '腭化',
-      ˠ: '软腭化',
-      ˤ: '咽化',
-      ʰ: '送气',
-      '̥': '清化',
-      '̊': '清化',
-      '̬': '浊化',
-    } as const;
+    const secondaryLabels: Partial<Record<VariantMark, string>> = en
+      ? {
+          ʷ: 'Labialized',
+          ʲ: 'Palatalized',
+          ˠ: 'Velarized',
+          ˤ: 'Pharyngealized',
+          ʰ: 'Aspirated',
+          '̥': 'Devoiced',
+          '̊': 'Devoiced',
+          '̬': 'Voiced',
+        }
+      : {
+          ʷ: '唇化',
+          ʲ: '腭化',
+          ˠ: '软腭化',
+          ˤ: '咽化',
+          ʰ: '送气',
+          '̥': '清化',
+          '̊': '清化',
+          '̬': '浊化',
+        };
     if (primaryMark === '̪')
-      explanation = `[${nearest.symbol}̪] 齿化 · 舌尖前端接近上齿；附加符号直接标出调音部位。`;
+      explanation = en
+        ? `[${nearest.symbol}̪] Dentalized · tongue tip approaches upper teeth; diacritic marks the place.`
+        : `[${nearest.symbol}̪] 齿化 · 舌尖前端接近上齿；附加符号直接标出调音部位。`;
     else if (primaryMark === '̼')
-      explanation = `[${nearest.symbol}̼] 舌唇 · ${contact.active}接近上唇；附加符号直接标出主动器官。`;
+      explanation = en
+        ? `[${nearest.symbol}̼] Linguolabial · ${contact.active} approaches upper lip; diacritic marks the active articulator.`
+        : `[${nearest.symbol}̼] 舌唇 · ${contact.active}接近上唇；附加符号直接标出主动器官。`;
     else if (primaryMark === '̺')
-      explanation = `[${nearest.symbol}̺] 舌尖性 · 舌尖前端承担主要接触；附加符号直接标出主动舌部。`;
+      explanation = en
+        ? `[${nearest.symbol}̺] Apical · tongue tip bears the primary contact; diacritic marks the active tongue region.`
+        : `[${nearest.symbol}̺] 舌尖性 · 舌尖前端承担主要接触；附加符号直接标出主动舌部。`;
     else if (primaryMark === '̻')
-      explanation = `[${nearest.symbol}̻] 舌叶性 · 舌叶承担主要接触；附加符号直接标出主动舌部。`;
+      explanation = en
+        ? `[${nearest.symbol}̻] Laminal · tongue blade bears the primary contact; diacritic marks the active tongue region.`
+        : `[${nearest.symbol}̻] 舌叶性 · 舌叶承担主要接触；附加符号直接标出主动舌部。`;
     else if (secondaryMark)
-      explanation = `[${nearest.symbol}${secondaryMark}] ${secondaryLabels[secondaryMark] ?? '附加调音'} · 非典型教学构形；附加符号直接标出次要调音。`;
+      explanation = en
+        ? `[${nearest.symbol}${secondaryMark}] ${secondaryLabels[secondaryMark] ?? 'Modified'} · non-canonical teaching posture; diacritic marks the secondary articulation.`
+        : `[${nearest.symbol}${secondaryMark}] ${secondaryLabels[secondaryMark] ?? '附加调音'} · 非典型教学构形；附加符号直接标出次要调音。`;
     else if (place === 'retroflex')
-      explanation = `[${nearest.symbol}] 较弱反卷 · 非典型教学构形。`;
+      explanation = en
+        ? `[${nearest.symbol}] Weaker retroflex · non-canonical teaching posture.`
+        : `[${nearest.symbol}] 较弱反卷 · 非典型教学构形。`;
     else
-      explanation = `[${nearest.symbol}${variantMark ?? ''}] ${
-        contact.key === 'tip' ? '舌尖型' : '舌叶型'
-      } · 非典型教学构形；附加符号直接标出主动舌部。`;
+      explanation = en
+        ? `[${nearest.symbol}${variantMark ?? ''}] ${
+            contact.key === 'tip' ? 'Apical' : 'Laminal'
+          } · non-canonical teaching posture; diacritic marks the active tongue region.`
+        : `[${nearest.symbol}${variantMark ?? ''}] ${
+            contact.key === 'tip' ? '舌尖型' : '舌叶型'
+          } · 非典型教学构形；附加符号直接标出主动舌部。`;
   }
   return {
     nonTypical,

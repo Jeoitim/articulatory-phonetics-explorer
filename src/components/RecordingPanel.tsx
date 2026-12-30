@@ -4,6 +4,7 @@ import { Play, Pause, RotateCcw, Square } from 'lucide-react';
 import { displayRate, spectrogram } from '../engine/spectrum';
 import type { MediaClock } from '../engine/media-clock';
 import { resolveAudioUrl } from '../engine/audio';
+import { useLocale } from '../i18n/use-locale';
 
 function paint(canvas: HTMLCanvasElement, samples: Float32Array) {
   const { bins, width, db, peaks, max } = spectrogram(samples);
@@ -44,6 +45,8 @@ export function RecordingPanel({
   onPlay?: () => void;
   toolbarStart?: ReactNode;
 }) {
+  const locale = useLocale();
+  const en = locale === 'en';
   const { element, fraction, gesture, playing } = clock;
   const path = clock.path || preview;
   const [decoded, setDecoded] = useState<{ path: string; duration: number }>();
@@ -81,7 +84,10 @@ export function RecordingPanel({
   }, [path]);
 
   return (
-    <section className="recording-panel" aria-label="录音与构形同步">
+    <section
+      className="recording-panel"
+      aria-label={en ? 'Recording and articulation sync' : '录音与构形同步'}
+    >
       <div className="recording-bar">
         <div className="recording-bar-main">
           {toolbarStart}
@@ -91,23 +97,33 @@ export function RecordingPanel({
             disabled={!playable}
             onClick={element ? clock.toggle : onPlay}
             aria-label={
-              playing ? '暂停录音' : element?.ended ? '重播录音' : '播放录音'
+              playing
+                ? en
+                  ? 'Pause recording'
+                  : '暂停录音'
+                : element?.ended
+                  ? en
+                    ? 'Replay recording'
+                    : '重播录音'
+                  : en
+                    ? 'Play recording'
+                    : '播放录音'
             }
           >
             {playing ? (
               <>
                 <Pause size={14} />
-                <span>暂停</span>
+                <span>{en ? 'Pause' : '暂停'}</span>
               </>
             ) : element?.ended ? (
               <>
                 <RotateCcw size={14} />
-                <span>重播</span>
+                <span>{en ? 'Replay' : '重播'}</span>
               </>
             ) : (
               <>
                 <Play size={14} />
-                <span>播放录音</span>
+                <span>{en ? 'Play recording' : '播放录音'}</span>
               </>
             )}
           </button>
@@ -115,7 +131,8 @@ export function RecordingPanel({
             <strong>
               {sourceLabel
                 ? sourceLabel + (gesture ? ' · ' + gesture.phase : '')
-                : (gesture?.phase ?? '波形与语谱图')}
+                : (gesture?.phase ??
+                  (en ? 'Waveform & spectrogram' : '波形与语谱图'))}
             </strong>
           )}
         </div>
@@ -126,7 +143,7 @@ export function RecordingPanel({
           <select
             className="btn-select"
             disabled={!element}
-            aria-label="录音速度"
+            aria-label={en ? 'Playback speed' : '录音速度'}
             value={clock.rate}
             onChange={(e) => clock.speed(Number(e.target.value))}
           >
@@ -142,7 +159,11 @@ export function RecordingPanel({
         <canvas
           key={path}
           ref={ref}
-          aria-label="上方为峰值波形，下方为 0 至 8 千赫宽带语谱图"
+          aria-label={
+            en
+              ? 'Peak waveform above and 0–8 kHz wideband spectrogram below'
+              : '上方为峰值波形，下方为 0 至 8 千赫宽带语谱图'
+          }
         />
         {!error && (
           <div className="scope-scale">
@@ -154,8 +175,12 @@ export function RecordingPanel({
         {error && path && (
           <small>
             {element
-              ? '本地录音无法解码，仍可使用时间轴。'
-              : '暂无波形，可尝试播放录音。'}
+              ? en
+                ? 'Could not decode local audio; timeline scrubbing still works.'
+                : '本地录音无法解码，仍可使用时间轴。'
+              : en
+                ? 'Waveform unavailable; try playing the recording.'
+                : '暂无波形，可尝试播放录音。'}
           </small>
         )}
         <div className="scope-cues" aria-hidden="true">
@@ -174,7 +199,7 @@ export function RecordingPanel({
         {element && path && <i style={{ left: fraction * 100 + '%' }} />}
         <input
           disabled={!element || !path}
-          aria-label="定位录音与剖面"
+          aria-label={en ? 'Scrub recording and diagram' : '定位录音与剖面'}
           type="range"
           min={0}
           max={1}
@@ -185,17 +210,23 @@ export function RecordingPanel({
       </div>
       <small>
         {!path ? (
-          '暂无录音'
+          en ? 'No recording selected' : '暂无录音'
         ) : !element ? (
-          '播放录音后可拖动定位'
+          en ? 'Play recording to enable scrubbing' : '播放录音后可拖动定位'
         ) : (
           <>
-            拖动定位 ·{' '}
+            {en ? 'Drag to scrub · ' : '拖动定位 · '}
             {clock.track && clock.track[1].length > 5
-              ? '语句按示例音序粗略分段'
-              : '构形按录音分段估计'}
+              ? en
+                ? 'Rough utterance segmentation by example sequence'
+                : '语句按示例音序粗略分段'
+              : en
+                ? 'Estimated gesture cues from recording'
+                : '构形按录音分段估计'}
             {clock.track?.[1].some((c) => c[2] === 'V')
-              ? ' · V 表示过渡元音'
+              ? en
+                ? ' · V = transition vowel'
+                : ' · V 表示过渡元音'
               : ''}
           </>
         )}
@@ -279,6 +310,8 @@ export function SynthPanel({
   toggle: () => void;
   toolbarStart?: ReactNode;
 }) {
+  const locale = useLocale();
+  const en = locale === 'en';
   const ref = useRef<HTMLCanvasElement>(null);
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -294,7 +327,7 @@ export function SynthPanel({
   return (
     <section
       className="recording-panel synth-scope"
-      aria-label="合成波形与语谱图"
+      aria-label={en ? 'Synthesized waveform & spectrogram' : '合成波形与语谱图'}
     >
       <div className="recording-bar">
         <div className="recording-bar-main">
@@ -303,33 +336,60 @@ export function SynthPanel({
             type="button"
             className="btn-action btn-primary btn-compact"
             onClick={toggle}
-            aria-label={playing ? '停止合成试听' : '开始合成试听'}
+            aria-label={
+              playing
+                ? en
+                  ? 'Stop synthesis preview'
+                  : '停止合成试听'
+                : en
+                  ? 'Start synthesis preview'
+                  : '开始合成试听'
+            }
           >
             {playing ? (
               <>
                 <Square size={13} />
-                <span>停止合成</span>
+                <span>{en ? 'Stop synth' : '停止合成'}</span>
               </>
             ) : (
               <>
                 <Play size={14} />
-                <span>试听合成</span>
+                <span>{en ? 'Play synth' : '试听合成'}</span>
               </>
             )}
           </button>
           {(playing || elapsed > 0 || !toolbarStart) && (
             <strong>
-              {playing ? '合成中' : elapsed ? '上次合成' : '合成波形与语谱图'}
+              {playing
+                ? en
+                  ? 'Synthesizing'
+                  : '合成中'
+                : elapsed
+                  ? en
+                    ? 'Last render'
+                    : '上次合成'
+                  : en
+                    ? 'Synthesized waveform & spectrogram'
+                    : '合成波形与语谱图'}
             </strong>
           )}
         </div>
         <div className="recording-bar-meta">
           <span>{elapsed.toFixed(2)} s</span>
-          <span>窗口 {previewSeconds} s</span>
+          <span>
+            {en ? `Window ${previewSeconds} s` : `窗口 ${previewSeconds} s`}
+          </span>
         </div>
       </div>
       <div className="recording-scope" data-empty={!elapsed}>
-        <canvas ref={ref} aria-label="合成输出的峰值波形与宽带语谱图" />
+        <canvas
+          ref={ref}
+          aria-label={
+            en
+              ? 'Peak waveform and wideband spectrogram of synthesized output'
+              : '合成输出的峰值波形与宽带语谱图'
+          }
+        />
         <div className="scope-scale">
           <span>8 kHz</span>
           <span>4</span>
@@ -348,7 +408,11 @@ export function SynthPanel({
           />
         )}
       </div>
-      <small>调节参数可延长试听，停止调节后 {previewSeconds} 秒淡出。</small>
+      <small>
+        {en
+          ? `Adjusting parameters extends playback; fades out ${previewSeconds} s after changes stop.`
+          : `调节参数可延长试听，停止调节后 ${previewSeconds} 秒淡出。`}
+      </small>
     </section>
   );
 }

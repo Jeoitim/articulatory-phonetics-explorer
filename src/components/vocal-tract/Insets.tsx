@@ -1,20 +1,29 @@
+'use client';
 import { VocalFolds } from './VocalFolds';
-import { phonationLabels } from '../../engine/phonation';
+import { phonationLabel } from '../../engine/phonation';
 import type { Phonation } from '../../engine/phonation';
 import type { Airstream } from '../../domain/phonetics';
+import { useLocale } from '../../i18n/use-locale';
+import type { Locale } from '../../i18n/locale';
 export function Glottis({
   voiced,
   animated,
   openness = 1,
   phonation = 'modal',
   phase,
+  locale: localeOverride,
 }: {
   voiced: boolean;
   openness?: number;
   phonation?: Phonation;
   phase?: number;
   animated: boolean;
+  locale?: Locale;
 }) {
+  const activeLocale = useLocale();
+  const locale = localeOverride ?? activeLocale;
+  const en = locale === 'en';
+  const bi = locale === 'bi';
   return (
     <div className="inset">
       <VocalFolds
@@ -24,21 +33,25 @@ export function Glottis({
         animated={animated}
         open={!voiced}
         closed={openness < 0.05}
+        locale={locale}
       />
       <div>
         <strong>
-          声带 <span>Vocal folds</span>
+          {en ? 'Vocal folds' : '声带'}
+          {bi && <> <span>Vocal folds</span></>}
         </strong>
         <p>
           {openness < 0.05 ? (
             <>
-              闭塞 <span>Closure</span>
+              {en ? 'Closure' : '闭塞'}
+              {bi && <> <span>Closure</span></>}
             </>
           ) : voiced ? (
-            phonationLabels[phonation]
+            phonationLabel(phonation, locale)
           ) : (
             <>
-              开放 <span>Voiceless</span>
+              {en ? 'Open · Voiceless' : '开放'}
+              {bi && <> <span>Voiceless</span></>}
             </>
           )}
         </p>
@@ -51,17 +64,31 @@ export function TongueInset({
   lateral,
   airstream = 'pulmonic-egressive',
   animated = true,
+  locale: localeOverride,
 }: {
   lateral: boolean;
   airstream?: Airstream;
   animated?: boolean;
+  locale?: Locale;
 }) {
+  const activeLocale = useLocale();
+  const locale = localeOverride ?? activeLocale;
+  const en = locale === 'en';
+  const bi = locale === 'bi';
   const inward = airstream === 'click' || airstream === 'implosive';
   return (
     <div className={'inset' + (animated ? '' : ' motion-still')}>
       <svg
         viewBox="0 0 120 58"
-        aria-label={lateral ? '俯视图：气流绕过舌头两侧' : '俯视图：中央气流'}
+        aria-label={
+          en
+            ? lateral
+              ? 'Top view: airflow passes around both sides of the tongue'
+              : 'Top view: central airflow'
+            : lateral
+              ? '俯视图：气流绕过舌头两侧'
+              : '俯视图：中央气流'
+        }
       >
         <path
           d="M 32 51 V 27 Q 60 -8 88 27 V 51"
@@ -100,10 +127,13 @@ export function TongueInset({
       </svg>
       <div>
         <strong>
-          舌面俯视 <span>Top view</span>
+          {en ? 'Top view' : '舌面俯视'}
+          {bi && <> <span>Top view</span></>}
         </strong>
         <p>
-          {lateral ? '边侧' : '中央'}气流 · {inward ? '局部向内' : '向外'}
+          {en
+            ? `${lateral ? 'Lateral' : 'Central'} airflow · ${inward ? 'Local inward' : 'Outward'}`
+            : `${lateral ? '边侧' : '中央'}气流 · ${inward ? '局部向内' : '向外'}`}
         </p>
       </div>
     </div>

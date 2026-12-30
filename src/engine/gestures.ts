@@ -5,6 +5,8 @@ import { interpolate, mixPose, preset, rest } from './geometry';
 import { vowelPose } from './vowels';
 import { sampleAnimation, ease } from './animation';
 import { referenceFrame, referencePreview } from './reference-preview';
+import { localizePhase } from '../data/labels';
+import type { Locale } from '../i18n/locale';
 import type { Place, Pose } from '../domain/phonetics';
 import type { Phonation } from './phonation';
 
@@ -175,13 +177,22 @@ function transition(a: Cue, b: Cue, ms: number) {
     : mixPose(middle, right, ease((ms - to + travel) / travel));
 }
 
-export function gestureAt(track: [number, Cue[]], fraction: number): Gesture {
+export function gestureAt(
+  track: [number, Cue[]],
+  fraction: number,
+  locale: Locale = 'en',
+): Gesture {
   const [length, cues] = track;
   const ms = unit(fraction) * length;
   const idx = cues.findIndex((c) => c[1] > ms);
   const last = cues.at(-1);
-  if (!last) return quiet;
-  if (idx < 0) return { ...quiet, pose: sample(last, last[1]).pose };
+  if (!last) return { ...quiet, phase: localizePhase(quiet.phase, locale) };
+  if (idx < 0)
+    return {
+      ...quiet,
+      phase: localizePhase(quiet.phase, locale),
+      pose: sample(last, last[1]).pose,
+    };
   const cue = cues[idx]!;
   const prev = cues[idx - 1],
     next = cues[idx + 1];
@@ -195,7 +206,7 @@ export function gestureAt(track: [number, Cue[]], fraction: number): Gesture {
       ...quiet,
       pose,
       place: current.place,
-      phase: cue[0] - ms < 75 ? '准备' : '停顿',
+      phase: localizePhase(cue[0] - ms < 75 ? '准备' : '停顿', locale),
     };
-  return { ...current, pose };
+  return { ...current, pose, phase: localizePhase(current.phase, locale) };
 }

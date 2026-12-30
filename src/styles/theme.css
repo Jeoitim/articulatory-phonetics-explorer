@@ -169,7 +169,8 @@
   color-scheme: dark;
 }
 
-.theme-switch {
+.theme-switch,
+.language-switch {
   margin: 0;
   min-width: 0;
   display: flex;
@@ -182,26 +183,42 @@
   background: var(--muted);
 }
 
-.theme-switch button {
+.theme-switch button,
+.language-switch button {
   display: grid;
   place-items: center;
-  width: 32px;
   height: 32px;
-  padding: 0;
   border: 0;
-  border-radius: 50%;
   background: transparent;
   color: var(--muted-foreground);
   transition:
     background 160ms ease,
     color 160ms ease,
     box-shadow 160ms ease;
+  cursor: pointer;
 }
 
-.theme-switch button:hover {
+.theme-switch button {
+  width: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.language-switch button {
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.theme-switch button:hover,
+.language-switch button:hover {
   color: var(--foreground);
 }
-.theme-switch button[aria-pressed='true'] {
+.theme-switch button[aria-pressed='true'],
+.language-switch button[aria-pressed='true'] {
   background: var(--popover);
   color: var(--primary);
   box-shadow: 0 1px 4px #00000014;
@@ -325,15 +342,36 @@
     flex-direction: column;
     gap: 4px;
   }
-  .theme-switch {
+  .theme-switch,
+  .language-switch {
     padding: 3px;
   }
   .theme-switch button {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
+  }
+  .language-switch button {
+    height: 32px;
+    padding: 0 7px;
+    font-size: 10px;
   }
   .header-right .language {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .site-header {
+    height: auto;
+    min-height: 68px;
+    padding: 10px 0;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .header-right {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 8px;
   }
 }
 

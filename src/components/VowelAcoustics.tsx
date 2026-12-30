@@ -1,10 +1,11 @@
+'use client';
 import { memo, useMemo } from 'react';
 import { Play, RotateCcw, SlidersHorizontal, Square } from 'lucide-react';
 import { measured } from '../data/measured-vowels';
 import type { Formants } from '../engine/vowel-synth';
 import {
   phonationGroups,
-  phonationLabels,
+  phonationLabel,
   type Phonation,
   type PhonationControls,
 } from '../engine/phonation';
@@ -13,6 +14,7 @@ import { SynthesisHelp } from './SynthesisHelp';
 import { Toggle } from './Controls';
 import { tractResponse, voiceSpectrum } from '../engine/vowel-synth';
 import { vowels, type Vowel } from '../data/vowels';
+import { useLocale } from '../i18n/use-locale';
 
 const x = (f: number) => 40 + ((3000 - f) * 360) / 2600;
 const y = (f: number) => 22 + ((f - 180) * 165) / 860;
@@ -26,12 +28,18 @@ function Space({
   selected: string | null;
   select: (v: Vowel) => void;
 }) {
+  const locale = useLocale();
+  const en = locale === 'en';
   const actual = selected ? measured[selected] : undefined;
   return (
     <div className="ac-space">
       <svg
         viewBox="0 0 420 211"
-        aria-label="F1–F2 声学元音图，向左 F2 增大，向下 F1 增大"
+        aria-label={
+          en
+            ? 'F1–F2 acoustic vowel chart; F2 increases leftward, F1 increases downward'
+            : 'F1–F2 声学元音图，向左 F2 增大，向下 F1 增大'
+        }
       >
         <text x="40" y="13">
           ← F2 · Hz
@@ -93,7 +101,11 @@ function Space({
             type="button"
             onClick={() => select(v)}
             title={`[${v.symbol}] · F1 ${a} · F2 ${b} Hz`}
-            aria-label={`实录 [${v.symbol}] F1 ${a} F2 ${b}`}
+            aria-label={
+              en
+                ? `Recording [${v.symbol}] F1 ${a} F2 ${b}`
+                : `实录 [${v.symbol}] F1 ${a} F2 ${b}`
+            }
             aria-pressed={selected === v.symbol}
             style={{
               left: (x(b) / 420) * 100 + '%',
@@ -116,6 +128,8 @@ const Response = memo(function Response({
   f0: number;
   rate: number;
 }) {
+  const locale = useLocale();
+  const en = locale === 'en';
   const response = tractResponse(f, rate);
   const values = Array.from({ length: 501 }, (_, i) => response(i * 10));
   const max = Math.max(...values);
@@ -127,7 +141,11 @@ const Response = memo(function Response({
     <svg
       className="ac-response"
       viewBox="0 0 420 198"
-      aria-label="声道滤波器频响与声门脉冲滤波后的稳态谱线，分别按峰值归一化"
+      aria-label={
+        en
+          ? 'Vocal tract frequency response and filtered steady-state harmonic lines, each peak-normalized'
+          : '声道滤波器频响与声门脉冲滤波后的稳态谱线，分别按峰值归一化'
+      }
     >
       {[0, 1, 2, 3, 4, 5].map((n) => (
         <g key={n}>
@@ -213,14 +231,16 @@ export const VowelAcoustics = memo(function VowelAcoustics({
   playing: boolean;
   toggle: () => void;
 }) {
+  const locale = useLocale();
+  const en = locale === 'en';
   const source = useMemo(() => glottalSource(controls), [controls]);
   const actual = selected ? measured[selected] : undefined;
   return (
     <section className="acoustics sound-card">
       <div className="ac-title">
-        <h3>声学元音图</h3>
+        <h3>{en ? 'Acoustic vowel chart' : '声学元音图'}</h3>
         <span className="ac-key">
-          实录估计 <b>合成目标</b>
+          {en ? 'Recorded' : '实录估计'} <b>{en ? 'Synth target' : '合成目标'}</b>
         </span>
       </div>
       <Space f={f} selected={selected} select={select} />
@@ -229,29 +249,42 @@ export const VowelAcoustics = memo(function VowelAcoustics({
         <span>F1</span>
         <span>F2</span>
         <span>F3</span>
-        <strong>实录</strong>
+        <strong>{en ? 'Rec' : '实录'}</strong>
         {[0, 1, 2].map((i) => (
           <span key={i}>{actual?.[i] ?? '—'}</span>
         ))}
-        <strong>{custom ? '手调' : '合成'}</strong>
+        <strong>
+          {custom ? (en ? 'Manual' : '手调') : en ? 'Synth' : '合成'}
+        </strong>
         {f.map((n, i) => (
           <b key={i}>{hz(n)}</b>
         ))}
       </div>
       <p className="ac-caption">
-        点击绿色点选听对应元音 · 录音中段 Burg 估计，未做说话人归一化
+        {en
+          ? 'Click green dots to select & listen · Mid-vowel Burg estimates, not speaker-normalized'
+          : '点击绿色点选听对应元音 · 录音中段 Burg 估计，未做说话人归一化'}
       </p>
       <div className="ac-title">
         <div className="voice-heading">
-          <h3>合成频响</h3>
+          <h3>{en ? 'Synthesis response' : '合成频响'}</h3>
           <SynthesisHelp f={f} f0={f0} source={source} rate={rate} />
         </div>
         <span className="ac-key">
-          {source.tone ? '谱线' : '无周期谱线'} <b>滤波器</b>
+          {source.tone
+            ? en
+              ? 'Harmonics'
+              : '谱线'
+            : en
+              ? 'No harmonics'
+              : '无周期谱线'}{' '}
+          <b>{en ? 'Filter' : '滤波器'}</b>
         </span>
       </div>
       <div className="voice-picker">
-        <label htmlFor="vowel-phonation-select">发声态</label>
+        <label htmlFor="vowel-phonation-select">
+          {en ? 'Phonation' : '发声态'}
+        </label>
         <select
           id="vowel-phonation-select"
           value={mode ?? ''}
@@ -259,14 +292,17 @@ export const VowelAcoustics = memo(function VowelAcoustics({
         >
           {!mode && (
             <option value="" disabled>
-              自定义喉部参数
+              {en ? 'Custom laryngeal settings' : '自定义喉部参数'}
             </option>
           )}
           {phonationGroups.map((group) => (
-            <optgroup label={group.label} key={group.label}>
+            <optgroup
+              label={en ? group.labelEn : group.label}
+              key={group.label}
+            >
               {group.modes.map((m) => (
                 <option key={m} value={m}>
-                  {phonationLabels[m]}
+                  {phonationLabel(m, locale)}
                 </option>
               ))}
             </optgroup>
@@ -279,28 +315,46 @@ export const VowelAcoustics = memo(function VowelAcoustics({
             onClick={onOpenPhonation}
           >
             <SlidersHorizontal size={13} />
-            <span>喉部微调</span>
+            <span>{en ? 'Larynx Lab' : '喉部微调'}</span>
           </button>
         )}
       </div>
       <Response f={f} f0={f0} rate={rate} source={source} />
       <p className="ac-caption">
-        相对 dB ·{' '}
+        {en ? 'Relative dB · ' : '相对 dB · '}
         {source.tone
-          ? '分别归一化，未画出微扰及气流噪声'
+          ? en
+            ? 'Separately normalized; jitter and aspiration noise omitted'
+            : '分别归一化，未画出微扰及气流噪声'
           : source.noise
-            ? '仅气流噪声，无周期振动'
-            : '当前无声，仅显示声道频响'}
+            ? en
+              ? 'Turbulent airflow noise only; no periodic vibration'
+              : '仅气流噪声，无周期振动'
+            : en
+              ? 'Silent source; vocal tract filter shown only'
+              : '当前无声，仅显示声道频响'}
       </p>
-      <Toggle label="自然起伏" checked={natural} onChange={setNatural} />
+      <Toggle
+        label={en ? 'Natural prosody drift' : '自然起伏'}
+        checked={natural}
+        onChange={setNatural}
+      />
       <p className="ac-caption">
         {!source.tone
           ? source.noise
-            ? '当前仅有气流噪声，F0 不起作用。'
-            : '当前声门条件下无声。'
+            ? en
+              ? 'Noise-only source; F0 is inactive.'
+              : '当前仅有气流噪声，F0 不起作用。'
+            : en
+              ? 'Silent glottal configuration.'
+              : '当前声门条件下无声。'
           : natural
-            ? '以 F0 为参考，起声略扬，收声渐低。'
-            : '保持稳定音高，便于对照音色。'}
+            ? en
+              ? 'Reference F0 with gentle onset rise and offset fall.'
+              : '以 F0 为参考，起声略扬，收声渐低。'
+            : en
+              ? 'Constant pitch for comparing voice quality.'
+              : '保持稳定音高，便于对照音色。'}
       </p>
       <div className="ac-sliders">
         {[f0, ...f].map((n, i) => (
@@ -308,7 +362,15 @@ export const VowelAcoustics = memo(function VowelAcoustics({
             <span>F{i}</span>
             <input
               type="range"
-              aria-label={i === 0 ? '基频 F0' : '共振峰 F' + i}
+              aria-label={
+                i === 0
+                  ? en
+                    ? 'Fundamental frequency F0'
+                    : '基频 F0'
+                  : en
+                    ? `Formant F${i}`
+                    : `共振峰 F${i}`
+              }
               disabled={i === 0 && !source.tone}
               min={
                 [
@@ -336,7 +398,13 @@ export const VowelAcoustics = memo(function VowelAcoustics({
       </div>
       <div className="ac-footer-actions">
         <small>
-          {custom ? '手调中 · 移动舌位后恢复联动' : '共振峰随舌位与圆唇联动'}
+          {custom
+            ? en
+              ? 'Manual override · drag tongue to relink'
+              : '手调中 · 移动舌位后恢复联动'
+            : en
+              ? 'Formants linked to tongue & lip rounding'
+              : '共振峰随舌位与圆唇联动'}
         </small>
         <div className="ac-footer-buttons">
           <button
@@ -345,7 +413,7 @@ export const VowelAcoustics = memo(function VowelAcoustics({
             onClick={reset}
           >
             <RotateCcw size={14} />
-            <span>复位参数</span>
+            <span>{en ? 'Reset' : '复位参数'}</span>
           </button>
           <button
             className="btn-action btn-primary btn-compact"
@@ -355,12 +423,12 @@ export const VowelAcoustics = memo(function VowelAcoustics({
             {playing ? (
               <>
                 <Square size={13} />
-                <span>停止合成</span>
+                <span>{en ? 'Stop synth' : '停止合成'}</span>
               </>
             ) : (
               <>
                 <Play size={14} />
-                <span>试听合成</span>
+                <span>{en ? 'Play synth' : '试听合成'}</span>
               </>
             )}
           </button>

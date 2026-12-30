@@ -4,9 +4,11 @@ import { useEffect, useId, useState } from 'react';
 import {
   phonationFrame,
   phonationControlFrame,
-  phonationLabels,
+  phonationLabel,
 } from '../../engine/phonation';
 import type { Phonation, PhonationControls } from '../../engine/phonation';
+import { useLocale } from '../../i18n/use-locale';
+import type { Locale } from '../../i18n/locale';
 
 export function VocalFolds({
   mode = 'modal',
@@ -18,6 +20,7 @@ export function VocalFolds({
   open = false,
   closed = false,
   detailed = false,
+  locale: localeOverride,
 }: {
   mode?: Phonation;
   phase?: number;
@@ -28,7 +31,11 @@ export function VocalFolds({
   open?: boolean;
   closed?: boolean;
   detailed?: boolean;
+  locale?: Locale;
 }) {
+  const activeLocale = useLocale();
+  const locale = localeOverride ?? activeLocale;
+  const en = locale === 'en';
   const id = useId().replaceAll(':', '');
   const [freePhase, setPhase] = useState(0.25);
   useEffect(() => {
@@ -61,16 +68,24 @@ export function VocalFolds({
   const bottom = top + f.length;
   const width = f.thickness;
   const label = closed
-    ? '声门闭塞'
+    ? en
+      ? 'Glottal closure'
+      : '声门闭塞'
     : open
-      ? '声门开放'
-      : (description ?? phonationLabels[mode]);
+      ? en
+        ? 'Open glottis'
+        : '声门开放'
+      : (description ?? phonationLabel(mode, locale));
   return (
     <svg
       className={detailed ? 'vocal-folds-large' : 'vocal-folds-small'}
       viewBox="0 0 400 350"
       role="img"
-      aria-label={`声带俯视图：${label}；前端在上，后端在下；慢速教学示意`}
+      aria-label={
+        en
+          ? `Vocal folds top view: ${label}; anterior at top, posterior at bottom; slow-motion schematic`
+          : `声带俯视图：${label}；前端在上，后端在下；慢速教学示意`
+      }
       data-phonation={controls ? 'custom' : mode}
     >
       <defs>
@@ -138,25 +153,25 @@ export function VocalFolds({
       {detailed && (
         <g
           fill="currentColor"
-          fontSize="14"
+          fontSize={en ? '12' : '14'}
           fontFamily="Segoe UI, Microsoft YaHei, sans-serif"
         >
           <text x="200" y="23" textAnchor="middle">
-            前 · 甲状软骨侧
+            {en ? 'Anterior · Thyroid cartilage' : '前 · 甲状软骨侧'}
           </text>
           <text x="200" y="340" textAnchor="middle">
-            后 · 杓状软骨侧
+            {en ? 'Posterior · Arytenoid cartilages' : '后 · 杓状软骨侧'}
           </text>
           <path
             d="M110 154H40 M210 182H345"
             stroke="currentColor"
             opacity=".65"
           />
-          <text x="26" y="145">
-            韧带部
+          <text x={en ? '6' : '26'} y="145">
+            {en ? 'Ligamentous' : '韧带部'}
           </text>
-          <text x="307" y="174">
-            前部声门
+          <text x={en ? '294' : '307'} y="174">
+            {en ? 'Anterior glottis' : '前部声门'}
           </text>
           <path
             d={`M204 ${bottom - 10}L305 288H370`}
@@ -164,8 +179,8 @@ export function VocalFolds({
             fill="none"
             opacity=".65"
           />
-          <text x="302" y="310">
-            软骨声门
+          <text x={en ? '270' : '302'} y="310">
+            {en ? 'Cartilaginous glottis' : '软骨声门'}
           </text>
         </g>
       )}

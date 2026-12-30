@@ -1,14 +1,22 @@
+'use client';
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- The accessible image is a live inline vector drawing. */
 import { useId } from 'react';
 import { mouthGeometry } from '../../engine/vowels';
+import { useLocale } from '../../i18n/use-locale';
+import type { Locale } from '../../i18n/locale';
 
 export function FrontMouth({
   rounding,
   openness,
+  locale: localeOverride,
 }: {
   rounding: number;
   openness: number;
+  locale?: Locale;
 }) {
+  const activeLocale = useLocale();
+  const locale = localeOverride ?? activeLocale;
+  const en = locale === 'en';
   const id = 'mouth-' + useId().replaceAll(':', '');
   const {
     width: w,
@@ -27,9 +35,17 @@ export function FrontMouth({
       className="front-mouth"
       viewBox="0 0 300 230"
       role="img"
-      aria-label={`嘴部正面：圆唇度 ${Math.round(rounding * 100)}%，开口度 ${Math.round(openness * 100)}%`}
+      aria-label={
+        en
+          ? `Front mouth view: rounding ${Math.round(rounding * 100)}%, openness ${Math.round(openness * 100)}%`
+          : `嘴部正面：圆唇度 ${Math.round(rounding * 100)}%，开口度 ${Math.round(openness * 100)}%`
+      }
     >
-      <title>嘴部正面 · 唇峰、唇珠与口腔深度示意</title>
+      <title>
+        {en
+          ? 'Front mouth view · lips and oral depth schematic'
+          : '嘴部正面 · 唇峰、唇珠与口腔深度示意'}
+      </title>
       <defs>
         <radialGradient id={`${id}-skin`}>
           <stop stopColor="light-dark(#ebd0bc, #6b554a)" stopOpacity=".55" />
@@ -205,10 +221,16 @@ export function FrontMouth({
         fontSize="12"
       >
         {rounding > 0.65
-          ? '收拢 · 圆唇'
+          ? en
+            ? 'Rounded'
+            : '收拢 · 圆唇'
           : rounding < 0.3
-            ? '展开 · 不圆唇'
-            : '圆唇过渡'}
+            ? en
+              ? 'Unrounded / spread'
+              : '展开 · 不圆唇'
+            : en
+              ? 'Intermediate rounding'
+              : '圆唇过渡'}
       </text>
     </svg>
   );

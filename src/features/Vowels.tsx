@@ -20,6 +20,7 @@ import { VocalTract } from '../components/vocal-tract/VocalTract';
 import { FrontMouth } from '../components/vocal-tract/FrontMouth';
 import { Range } from '../components/Controls';
 import type { usePhonation } from './PhonationLab';
+import { useLocale } from '../i18n/use-locale';
 
 const demoVowel = vowels.find((v) => v.symbol === 'a')!;
 
@@ -40,8 +41,11 @@ export function Vowels({
   setNatural: (value: boolean) => void;
   onOpenPhonation: () => void;
 }) {
+  const locale = useLocale();
+  const en = locale === 'en';
+  const bi = locale === 'bi';
   const first = initial ?? demoVowel;
-  const audio = useAudio(vowelAudio);
+  const audio = useAudio(vowelAudio, locale);
   const [value, setValue] = useState<Vowel>(first);
   const [selected, setSelected] = useState<string | null>(first.symbol);
   const [preferSynth, setPreferSynth] = useState(false);
@@ -51,6 +55,16 @@ export function Vowels({
     [value, manual],
   );
   const synth = useVowelSynth(f0, formants, voice.controls, natural);
+  const synthError =
+    synth.error === 'audio-not-started'
+      ? en
+        ? 'Audio did not start; click play again.'
+        : '音频未启动，请再次点击播放。'
+      : synth.error === 'webaudio-unavailable'
+        ? en
+          ? 'Web Audio synthesis is unavailable in this browser.'
+          : '当前浏览器无法启动 Web Audio 合成。'
+        : synth.error;
   function toggleSynth() {
     if (synth.playing) stop();
     else {
@@ -134,15 +148,43 @@ export function Vowels({
     free(next);
   }
   const marker = vowelChartPoint(value.height, value.backness);
-  const approximation = describeVowel(value);
+  const approximation = describeVowel(value, locale);
   const showEquivalents = !selected && approximation.alternatives.length > 0;
+  const sourceLabels = en
+    ? ['Recording', 'Synthesized']
+    : ['真实录音', '合成音'];
+  const sourceSwitcher = (
+    <fieldset
+      className="segmented"
+      aria-label={en ? 'Vowel audio source' : '元音声源'}
+    >
+      {sourceLabels.map((label, i) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={synthetic === !!i}
+          disabled={!i && !hasRecording}
+          onClick={() => {
+            const running = audio.clock.playing || synth.playing;
+            if (synthetic === !!i) return;
+            setPreferSynth(!!i);
+            if (running) play(value, !!i, formants);
+            else stop();
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </fieldset>
+  );
   return (
     <div className="vowel-lab lab-grid">
       <div className="vowel-anatomy-column">
         <section className="vocal-panel">
           <div className="panel-heading">
             <h2>
-              元音发音实验台 <span>Vowels</span>
+              {en ? 'Vowel vocal tract' : '元音发音实验台'}
+              {bi && <> <span>Vowels</span></>}
             </h2>
             <div className="panel-actions">
               <button
@@ -152,26 +194,30 @@ export function Vowels({
                   stop();
                   move(vowelPose(value), false, rest);
                 }}
-                title="演示口型变化"
-                aria-label="演示口型变化"
+                title={en ? 'Animate lip and tongue motion' : '演示口型变化'}
+                aria-label={
+                  en ? 'Animate lip and tongue motion' : '演示口型变化'
+                }
               >
                 <Play size={14} />
-                <span>演示口型</span>
+                <span>{en ? 'Animate' : '演示口型'}</span>
               </button>
               <button
                 type="button"
                 className="btn-action btn-secondary btn-compact"
                 onClick={() => select(demoVowel)}
-                title="恢复 a"
-                aria-label="恢复 a"
+                title={en ? 'Reset to [a]' : '恢复 a'}
+                aria-label={en ? 'Reset to [a]' : '恢复 a'}
               >
                 <RotateCcw size={14} />
-                <span>恢复 [a]</span>
+                <span>{en ? 'Reset [a]' : '恢复 [a]'}</span>
               </button>
             </div>
           </div>
           <div className="diagram-stage">
-            <span className="orientation">前 ← → 后</span>
+            <span className="orientation">
+              {en ? 'Front ← → Back' : '前 ← → 后'}
+            </span>
             <VocalTract
               pose={pose}
               place={
@@ -196,16 +242,27 @@ export function Vowels({
           <div className="mouth-panel">
             <div>
               <h3>
-                嘴部正面 <span>Front view</span>
+                {en ? 'Front view' : '嘴部正面'}
+                {bi && <> <span>Front view</span></>}
               </h3>
               <p>
                 {pose.rounding > 0.7
-                  ? '圆唇 · 嘴角收拢'
+                  ? en
+                    ? 'Rounded · corners drawn inward'
+                    : '圆唇 · 嘴角收拢'
                   : pose.rounding < 0.3
-                    ? '不圆唇 · 放松展开'
-                    : '圆唇过渡'}
+                    ? en
+                      ? 'Unrounded · relaxed spread'
+                      : '不圆唇 · 放松展开'
+                    : en
+                      ? 'Intermediate rounding'
+                      : '圆唇过渡'}
               </p>
-              <p>与侧面口型同步变化</p>
+              <p>
+                {en
+                  ? 'Synchronized with sagittal posture'
+                  : '与侧面口型同步变化'}
+              </p>
             </div>
             <FrontMouth
               rounding={pose.rounding}
@@ -247,21 +304,29 @@ export function Vowels({
         <section className="sound-card">
           <div className="vowel-heading">
             <div>
-              <span className="eyebrow">VOWEL SPACE</span>
-              <h2>元音舌位图</h2>
+              <span className="eyebrow">
+                {locale === 'zh' ? '元音空间' : 'VOWEL SPACE'}
+              </span>
+              <h2>{en ? 'Vowel chart' : '元音舌位图'}</h2>
             </div>
             <span className="vowel-symbol" aria-live="polite">
               [{selected ?? approximation.symbol}]
             </span>
           </div>
           <p className="chart-note">
-            点击符号，或拖动图内位置。成对符号左为不圆唇、右为圆唇。
+            {en
+              ? 'Click any symbol or drag inside the quadrilateral. Where symbols appear in pairs, the right one is rounded.'
+              : '点击符号，或拖动图内位置。成对符号左为不圆唇、右为圆唇。'}
           </p>
           <div className="vowel-chart">
             <svg
               viewBox="0 0 520 400"
               preserveAspectRatio="none"
-              aria-label="元音空间，可用下方舌位滑块键盘调整"
+              aria-label={
+                en
+                  ? 'Vowel space; use the sliders below for keyboard adjustment'
+                  : '元音空间，可用下方舌位滑块键盘调整'
+              }
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 chartMove(e);
@@ -282,26 +347,26 @@ export function Vowels({
                 strokeWidth="1.4"
               />
               <g fill="#818975" fontSize="13">
-                <text x="68" y="20">
-                  前
+                <text x={en ? '58' : '68'} y="20">
+                  {en ? 'Front' : '前'}
                 </text>
-                <text x="250" y="20">
-                  央
+                <text x={en ? '234' : '250'} y="20">
+                  {en ? 'Central' : '央'}
                 </text>
-                <text x="433" y="20">
-                  后
+                <text x={en ? '424' : '433'} y="20">
+                  {en ? 'Back' : '后'}
                 </text>
                 <text x="10" y="50">
-                  闭
+                  {en ? 'Close' : '闭'}
                 </text>
                 <text x="10" y="150">
-                  半闭
+                  {en ? 'Close-mid' : '半闭'}
                 </text>
                 <text x="10" y="250">
-                  半开
+                  {en ? 'Open-mid' : '半开'}
                 </text>
                 <text x="10" y="350">
-                  开
+                  {en ? 'Open' : '开'}
                 </text>
               </g>
               {!value.apical && (
@@ -333,8 +398,8 @@ export function Vowels({
                     top: `${(point.y / 400) * 100}%`,
                   }}
                   onClick={() => select(v)}
-                  title={v.zh}
-                  aria-label={`${v.symbol} ${v.zh}`}
+                  title={en ? v.en : v.zh}
+                  aria-label={`${v.symbol} ${en ? v.en : v.zh}`}
                   aria-pressed={selected === v.symbol}
                 >
                   {v.symbol}
@@ -342,8 +407,11 @@ export function Vowels({
               );
             })}
           </div>
-          <div className="live-formants" aria-label="当前合成目标">
-            <span>合成 · Hz</span>
+          <div
+            className="live-formants"
+            aria-label={en ? 'Current synthesis targets' : '当前合成目标'}
+          >
+            <span>{en ? 'Synth · Hz' : '合成 · Hz'}</span>
             {formants.map((n, i) => (
               <span key={i}>
                 F{i + 1} <b>{n}</b>
@@ -355,73 +423,44 @@ export function Vowels({
               monitor={synth.monitor}
               playing={synth.playing}
               toggle={toggleSynth}
-              toolbarStart={
-                <fieldset className="segmented" aria-label="元音声源">
-                  {['真实录音', '合成音'].map((label, i) => (
-                    <button
-                      key={label}
-                      type="button"
-                      aria-pressed={synthetic === !!i}
-                      disabled={!i && !hasRecording}
-                      onClick={() => {
-                        const running = audio.clock.playing || synth.playing;
-                        if (synthetic === !!i) return;
-                        setPreferSynth(!!i);
-                        if (running) play(value, !!i, formants);
-                        else stop();
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </fieldset>
-              }
+              toolbarStart={sourceSwitcher}
             />
           ) : (
             <RecordingPanel
               clock={audio.clock}
               preview={selected ? vowelAudio[selected]?.audioUrl : undefined}
               onPlay={() => play(value, false, formants)}
-              toolbarStart={
-                <fieldset className="segmented" aria-label="元音声源">
-                  {['真实录音', '合成音'].map((label, i) => (
-                    <button
-                      key={label}
-                      type="button"
-                      aria-pressed={synthetic === !!i}
-                      disabled={!i && !hasRecording}
-                      onClick={() => {
-                        const running = audio.clock.playing || synth.playing;
-                        if (synthetic === !!i) return;
-                        setPreferSynth(!!i);
-                        if (running) play(value, !!i, formants);
-                        else stop();
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </fieldset>
-              }
+              toolbarStart={sourceSwitcher}
             />
           )}
           <div className="vowel-audio">
             <output aria-live="polite">
               {synthetic
-                ? synth.error ||
+                ? synthError ||
                   (voice.mode === 'silent' || voice.mode === 'closure'
-                    ? '当前发声态无声，可切换至常态浊声。'
+                    ? en
+                      ? 'Current phonation is silent — switch to modal voice.'
+                      : '当前发声态无声，可切换至常态浊声。'
                     : !hasRecording
-                      ? '此构形无对应实录，已使用合成音。'
+                      ? en
+                        ? 'No recording for this posture; using synthesis.'
+                        : '此构形无对应实录，已使用合成音。'
                       : synth.playing
-                        ? '正在合成 · 拖动舌位可连续试听'
-                        : '播放约 2 秒，拖动舌位可延长试听。')
-                : audio.status || '点击音标即可听示例发音。'}
+                        ? en
+                          ? 'Synthesizing · drag tongue space to morph continuously'
+                          : '正在合成 · 拖动舌位可连续试听'
+                        : en
+                          ? 'Plays ~2 s; dragging tongue space extends playback.'
+                          : '播放约 2 秒，拖动舌位可延长试听。')
+                : audio.status ||
+                  (en
+                    ? 'Click any vowel symbol to hear its example recording.'
+                    : '点击音标即可听示例发音。')}
             </output>
 
             {selected && vowelAudio[selected] && (
               <details>
-                <summary>录音来源与许可</summary>
+                <summary>{en ? 'Audio source & license' : '录音来源与许可'}</summary>
                 <a
                   href={vowelAudio[selected]!.source}
                   target="_blank"
@@ -441,25 +480,33 @@ export function Vowels({
             )}
           </div>
           <h3 className="vowel-description">
-            {selected ? value.zh : `约 ${approximation.description}`}
+            {selected
+              ? en
+                ? value.en
+                : value.zh
+              : en
+                ? `Approx. ${approximation.description}`
+                : `约 ${approximation.description}`}
           </h3>
           {!selected && (
             <p className="chart-note">
-              当前标注为舌位近似：基本元音附近保留普通符号，超出容差后标出偏高、偏低、偏前、偏后或圆唇差异。容差为教学显示范围，不是语言间通用的音位边界。
+              {en
+                ? 'Live transcription shows the nearest cardinal vowel; diacritics appear beyond teaching tolerances for height, backness, or rounding.'
+                : '当前标注为舌位近似：基本元音附近保留普通符号，超出容差后标出偏高、偏低、偏前、偏后或圆唇差异。容差为教学显示范围，不是语言间通用的音位边界。'}
             </p>
           )}
           <Range
-            label="舌位高低 · 闭 → 开"
+            label={en ? 'Height · close → open' : '舌位高低 · 闭 → 开'}
             value={value.height}
             onChange={(n) => adjust('height', n)}
           />
           <Range
-            label="舌位前后 · 前 → 后"
+            label={en ? 'Backness · front → back' : '舌位前后 · 前 → 后'}
             value={value.backness}
             onChange={(n) => adjust('backness', n)}
           />
           <Range
-            label="圆唇度 · 展开 → 收圆"
+            label={en ? 'Rounding · spread → rounded' : '圆唇度 · 展开 → 收圆'}
             value={value.rounding}
             onChange={(n) => adjust('rounding', n)}
           />
@@ -471,40 +518,56 @@ export function Vowels({
               className="vowel-equivalents vowel-equivalents-reserve"
               aria-hidden="true"
             >
-              <span>同一近似舌位也可记作</span>
+              <span>
+                {en
+                  ? 'Same region may also be written'
+                  : '同一近似舌位也可记作'}
+              </span>
               <b>[ɑ̈]</b>
               <b>[ɐ̞]</b>
               <b>[ɒ̈]</b>
               <span>
-                <b>[ᴀ]</b> 中文语言学记号
+                <b>[ᴀ]</b>{' '}
+                {en ? 'Sinological notation' : '中文语言学记号'}
               </span>
               <small>
-                不同记号强调央化或降低；[ᴀ] 不属于现行 IPA 基本元音字母。
+                {en
+                  ? 'Symbols highlight centralization or lowering; [ᴀ] is not an official IPA letter.'
+                  : '不同记号强调央化或降低；[ᴀ] 不属于现行 IPA 基本元音字母。'}
               </small>
             </div>
             {showEquivalents && (
               <div className="vowel-equivalents vowel-equivalents-content">
-                <span>同一近似舌位也可记作</span>
+                <span>
+                  {en
+                    ? 'Same region may also be written'
+                    : '同一近似舌位也可记作'}
+                </span>
                 {approximation.alternatives.map((symbol) => (
                   <b key={symbol}>[{symbol}]</b>
                 ))}
                 {approximation.traditional && (
                   <span>
-                    <b>[{approximation.traditional}]</b> 中文语言学记号
+                    <b>[{approximation.traditional}]</b>{' '}
+                    {en ? 'Sinological notation' : '中文语言学记号'}
                   </span>
                 )}
                 <small>
-                  不同记号强调央化或降低；[ᴀ] 不属于现行 IPA 基本元音字母。
+                  {en
+                    ? 'Symbols highlight centralization or lowering; [ᴀ] is not an official IPA letter.'
+                    : '不同记号强调央化或降低；[ᴀ] 不属于现行 IPA 基本元音字母。'}
                 </small>
               </div>
             )}
           </div>
           <p className="chart-note">
-            舌位图是语音学坐标，不是舌头在口腔中的实际位置。口唇开度与圆唇分别变化；图中形状为教学近似。
+            {en
+              ? 'The vowel quadrilateral represents phonetic coordinates, not literal millimeters inside the mouth. Lip aperture and rounding vary independently as a teaching approximation.'
+              : '舌位图是语音学坐标，不是舌头在口腔中的实际位置。口唇开度与圆唇分别变化；图中形状为教学近似。'}
           </p>
         </section>
         <section className="sound-card apical-card">
-          <h2>普通话舌尖元音</h2>
+          <h2>{en ? 'Mandarin apical vowels' : '普通话舌尖元音'}</h2>
           <div className="apical-options">
             {apicalVowels.map((v) => (
               <button
@@ -516,27 +579,36 @@ export function Vowels({
                 aria-pressed={selected === v.symbol}
               >
                 <b>{v.symbol}</b>
-                <span>{v.zh}</span>
+                <span>{en ? v.en : v.zh}</span>
               </button>
             ))}
           </div>
           {value.apical ? (
             <>
-              <p>{value.example}</p>
+              <p>{en ? (value.exampleEn ?? value.example) : value.example}</p>
               <p>
-                {value.apical === 'front'
-                  ? '舌尖、舌叶接近齿龈，保持与前接咝音相近的舌前部姿态。'
-                  : '舌尖后缩抬起，形成舌尖后的成音节构形；卷曲程度存在个体差异。'}{' '}
-                保持浊音，不要求持续强摩擦。
+                {en
+                  ? value.apical === 'front'
+                    ? 'Tongue tip and blade stay near the alveolar ridge, matching the preceding sibilant, voiced without heavy frication.'
+                    : 'Tongue tip retracts and raises for a retroflex syllabic posture; curling varies by speaker, voiced without heavy frication.'
+                  : `${
+                      value.apical === 'front'
+                        ? '舌尖、舌叶接近齿龈，保持与前接咝音相近的舌前部姿态。'
+                        : '舌尖后缩抬起，形成舌尖后的成音节构形；卷曲程度存在个体差异。'
+                    } 保持浊音，不要求持续强摩擦。`}
               </p>
             </>
           ) : (
-            <p>分别观察“资”的韵母和“知”的韵母，与普通 [i] 的舌面抬高作比较。</p>
+            <p>
+              {en
+                ? 'Compare the rhymes of 资 (zī) and 知 (zhī) with the high palatal tongue body of [i].'
+                : '分别观察“资”的韵母和“知”的韵母，与普通 [i] 的舌面抬高作比较。'}
+            </p>
           )}
           <p className="chart-note">
-            [ɿ]、[ʅ] 是汉语语音学传统记号，不在现行 IPA
-            元音表中；研究也将其分析为成音节近音（如
-            [ɹ̩]、[ɻ̩]）。单列展示，不强行放入舌面元音四边形。
+            {en
+              ? '[ɿ] and [ʅ] are traditional Sinological symbols outside the official IPA vowel chart (also analyzed as syllabic approximants [ɹ̩], [ɻ̩]). Displayed separately rather than placed inside the quadrilateral.'
+              : '[ɿ]、[ʅ] 是汉语语音学传统记号，不在现行 IPA 元音表中；研究也将其分析为成音节近音（如 [ɹ̩]、[ɻ̩]）。单列展示，不强行放入舌面元音四边形。'}
           </p>
           <div className="vowel-sources">
             <a
@@ -544,14 +616,14 @@ export function Vowels({
               target="_blank"
               rel="noreferrer"
             >
-              IPA 元音图 ↗
+              {en ? 'IPA vowel chart ↗' : 'IPA 元音图 ↗'}
             </a>
             <a
               href="https://www.cambridge.org/core/journals/journal-of-the-international-phonetic-association/article/abs/revisiting-mandarin-apical-vowels-an-articulatory-and-acoustic-study/DA325F52844304100950A8B4FEAF6240"
               target="_blank"
               rel="noreferrer"
             >
-              舌尖元音研究 ↗
+              {en ? 'Apical vowel study ↗' : '舌尖元音研究 ↗'}
             </a>
           </div>
         </section>

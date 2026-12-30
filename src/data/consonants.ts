@@ -5,6 +5,7 @@ import {
   additionalConsonants,
   extendedConsonants,
 } from './additional-consonants';
+import { coreArticulationEn, coreExamplesEn } from './consonants-en';
 type Row = [string, Place, Manner, boolean, string, string[]];
 const rows: Row[] = [
   [
@@ -239,6 +240,10 @@ export const consonants: Consonant[] = [
         symbol === 'h'
           ? '声门处形成呼气性噪声，口腔通常预备相邻元音的形状；不能依据舌头位置识别 [h]。'
           : explanations[manner],
+      articulationEn:
+        symbol === 'h'
+          ? 'Breathy frication is generated at the glottis while the oral tract generally anticipates adjacent vowels; [h] cannot be identified by tongue position alone.'
+          : coreArticulationEn[manner],
       acoustics:
         manner === 'nasal'
           ? '鼻腔共鸣带来低频鼻音能量及反共振；具体频谱随口腔闭塞位置改变。'
@@ -247,7 +252,16 @@ export const consonants: Consonant[] = [
             : manner === 'fricative'
               ? '持续噪声的频谱受狭窄形状和前腔长度影响。[s] 与 [ʃ] 的主要噪声能量分布通常不同。'
               : '共振与快速过渡共同提供听觉线索；构形示意不能唯一预测实际声学结果。',
+      acousticsEn:
+        manner === 'nasal'
+          ? 'Nasal resonance introduces low-frequency nasal energy and anti-formants; the exact spectrum shifts with oral closure place.'
+          : manner === 'plosive'
+            ? 'Closure silence, release burst, and voice onset timing together cue stops. Animated timing is schematic, not measured from recordings.'
+            : manner === 'fricative'
+              ? 'Continuous noise spectra depend on constriction shape and front-cavity length. [s] and [ʃ] typically concentrate energy in different bands.'
+              : 'Resonances and rapid transitions provide the primary acoustic cues; the schematic shape does not uniquely predict acoustics.',
       examples,
+      examplesEn: coreExamplesEn[symbol] ?? examples,
       audioFile: audioName + '.ogg',
       preset: place,
       animationPreset: manner,
